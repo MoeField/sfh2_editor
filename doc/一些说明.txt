@@ -1,0 +1,47 @@
+Recoil：因后座力产生的枪口上跳，影响精准的。Range：射程。Dmg：abbreviation of Damage，也就是伤害。Delay：击发间隔，也就是射速
+classSaves4.guninv[?].level指的是枪的等级
+果断改成50
+classSaves4.guninv[?]. rarity指的是枪的品质
+3为最好（即为金色枪支）
+classSaves.gunlnv〔？〕.id id代表了枪支的名称
+classsaves4.gunlnv[?]effects[?]
+代表了枪的特效
+一把枪特效的强弱可以说决定了这把枪的强弱
+首先大家看一下
+能为完美武器提供前缀词的（也就是说会在枪下方显示出来）
+acidChance　几率覆盖酸
+fireChance　几率覆盖火
+iceChance　 几率覆盖液氮（冰）
+zapChance 　几率覆盖电磁脉冲（电）
+explosive 　爆炸弹头（伤害值为单发伤害50%的小范围溅射伤害）
+☆近战武器、飞刀、榴弹枪和火箭筒专用
+acidChance2
+fireChance2
+iceChance2
+zapChance2
+上述9种能力在正常情况下只会在完美武器上出现。
+另外几种不会显示出来但特效依然存在的如下所示
+accuracyMore　+30%精准
+rangeMore 　　增加射程
+speedMore 　　+10%射速/攻速
+clipMore　　　增加弹匣容弹量
+recoilMore　　-10%射击后坐力
+critChance　　+10%重击（暴击）几率
+critDmg 　　　+15%重击伤害
+☆元素武器专用
+consumeLess　-20%弹药消耗
+★特殊
+fleshMore 　增加10%的对无甲目标的伤害
+armorMore 　增加10%的对有甲目标的伤害
+damageMore　增加10%的伤害
+下面说的是最关键的！！！一旦出错就白忙活了[表情]
+吧友们洗干净耳朵看好了！！！！现在开始添加特效，记住了！！！，特效可以叠加（你想要多少添加多少都行，只要你不嫌手累去改特效的排序
+数字在此特别注意，类型要选｛字符串｝否则，变量值根本输不进去，只能输数字选好类型后，将上面的几种特效进行自由搭配即可,然后点“确定”
+----
+首先是魔杖
+给大家介绍一种简单方法，不用自己去创建一把枪的所有变量（我已开始就这么干的）
+①到商店里随便买一把枪
+②把id这一项改成Wand
+ps：特效还是随便加然后就OK了
+
+修改狼牙棒前面的步骤与修改魔杖相同，不同的是把id改成Hammer
