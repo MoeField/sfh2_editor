@@ -1,0 +1,27 @@
+# ---------- Python ----------
+__pycache__/
+*.py[cod]
+*.egg-info/
+*.egg
+.pytest_cache/
+.mypy_cache/
+
+# ---------- 虚拟环境 ----------
+.venv/
+venv/
+env/
+
+# ---------- PyInstaller 打包产物 ----------
+build/
+dist/
+*.spec
+
+# ---------- 运行时生成 ----------
+# 记录上次打开的存档路径（含用户路径信息，不入库）
+sfh2_editor_config.json
+
+# ---------- 系统/编辑器 ----------
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
