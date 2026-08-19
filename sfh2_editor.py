@@ -7,6 +7,7 @@
 
 import json
 import os
+import re
 import sys
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
@@ -60,11 +61,14 @@ def save_config(cfg):
 # ---------------------------------------------------------------- 已知数据
 
 # 附魔词条（来自 一些说明.txt，强度由游戏内置计算）
+# 负面词条（棕色）：各 More 词条的 Less 对应 + jam（卡壳），按用户测试补充
 EFFECTS = [
     'acidChance', 'fireChance', 'iceChance', 'zapChance', 'explosive',
     'acidChance2', 'fireChance2', 'iceChance2', 'zapChance2',
     'accuracyMore', 'rangeMore', 'speedMore', 'clipMore', 'recoilMore',
     'critChance', 'critDmg', 'consumeLess', 'fleshMore', 'armorMore', 'damageMore',
+    'accuracyLess', 'rangeLess', 'speedLess', 'clipLess', 'recoilLess',
+    'armorLess', 'jam' #,'fleshLess', 'damageLess' #不确定，先注释掉
 ]
 
 # 枪械 id 建议列表（真实游戏内部 id，来自存档与「一些说明.txt」；可自由输入）
@@ -82,12 +86,65 @@ GUN_IDS = [
 ]
 ARMOR_IDS = ['Aerogel', 'Blast', 'Kevlar', 'Magnetic', 'Military', 'Oobleck',
              'Static', 'Superalloy', 'Titanium']
-ATTACH_IDS = ['ACOG4', 'Acid2', 'AcidB8', 'Consume9', 'FMJ1', 'FMJ3', 'FMJ4',
-              'Fire2', 'Fire5', 'FireB8', 'Flux8', 'Grip2', 'HAMR1', 'HP1',
-              'HP4', 'HPB7', 'Hair Trigger3', 'Heartbeat5', 'Heartbeat6',
-              'Heartbeat8', 'Ice2', 'Inject9', 'Laser Sight3', 'Laser Sight4',
-              'Locater7', 'Long Barrel5', 'Mag2', 'Mag4', 'Plate9', 'Red Dot2',
-              'Red Dot6', 'Silencer2', 'Silencer3', 'Thermal4', 'Zap2', 'ZapB8']
+# 配件 id = 基础名 + 后缀数字；B 是配件名的一部分（如 AcidB8 的基础名是 AcidB）。
+# 后缀数字表示适用枪械类型（1突击步枪 2冲锋枪 3双左轮 4狙击枪 5霰弹枪
+# 6机枪 7火箭筒 8榴弹发射器 9喷射器）。
+# 各配件的合法后缀来自 fandom wiki 附件表「Available for」列；
+# B 变体为单枪械类型强化版（AcidB/FireB/IceB/ZapB=8 榴弹发射器版，
+# HPB/FMJB=7 火箭筒版）；未列出的自定义基础名默认允许 1~9。
+ATTACH_BASES = [
+    'Fire', 'FireB', 'Ice', 'IceB', 'Acid', 'AcidB',
+    'Zap', 'ZapB', 'HP', 'HPB', 'FMJ', 'FMJB',
+    'Loudener', 'Consume', 'Flux', 'Heartbeat', 'Mag',
+    'Grip', 'HAMR', 'Inject', 'Laser Sight', 'ACOG',
+    'Red Dot', 'Silencer', 'Thermal', 'Long Barrel',
+    'Locater', 'Hair Trigger', 'Plate',
+]
+
+ATTACH_SUFFIX_EXCEPT = {
+    'Fire': [2, 5, 8],               # 燃烧弹：冲锋枪、霰弹枪、榴弹发射器
+    'FireB': [8],                    # 燃烧弹（榴弹发射器版）
+    'Ice': [2, 3, 8],                # 液氮弹：冲锋枪、双左轮、榴弹发射器
+    'IceB': [8],                     # 液氮弹（榴弹发射器版）
+    'Acid': [2, 8],                  # 腐蚀弹：冲锋枪、榴弹发射器
+    'AcidB': [8],                    # 腐蚀弹（榴弹发射器版）
+    'Zap': [2, 3, 8],                # 电磁弹：冲锋枪、双左轮、榴弹发射器
+    'ZapB': [8],                     # 电磁弹（榴弹发射器版）
+    'HP': [1, 3, 4, 6],              # 空尖弹：突击步枪、双左轮、狙击枪、机枪
+    'HPB': [7],                      # 空尖弹（火箭筒版=反人员）
+    'FMJ': [1, 3, 4, 6],             # FMJ 弹：突击步枪、双左轮、狙击枪、机枪
+    'FMJB': [7],                     # FMJ 弹（火箭筒版=反坦克）
+    'Loudener': [1, 5],              # 增噪器：突击步枪、霰弹枪
+    'Consume': [9],                  # 节能转换器：喷射器
+    'Flux': [7, 8],                  # 磁通电容：火箭筒、榴弹发射器
+    'Heartbeat': [1, 4, 5, 6, 7, 8],  # 心跳传感器：无冲锋枪/双左轮/喷射器
+    'Mag': [1, 2, 4, 5, 6],          # 扩容弹匣：除双左轮/火箭筒/榴弹发射器/喷射器
+    'Grip': [2, 6],                  # 握把：冲锋枪、机枪
+    'HAMR': [1, 6],                  # HAMR：突击步枪、机枪
+    'Inject': [9],                   # 燃料喷射器：喷射器
+    'Laser Sight': [1, 3, 4],        # 激光瞄准器：突击步枪、双左轮、狙击枪
+    'ACOG': [4],                     # ACOG：狙击枪
+    'Red Dot': [2, 6],               # 红点：冲锋枪、机枪
+    'Silencer': [2, 3],              # 消音器：冲锋枪、双左轮
+    'Thermal': [4],                  # 热成像：狙击枪
+    'Long Barrel': [5],              # 长枪管：霰弹枪
+    'Locater': [7],                  # 目标定位器：火箭筒
+    'Hair Trigger': [3, 5],          # 扳机：双左轮、霰弹枪
+    'Plate': [9],                    # 偏转板：喷射器
+}
+
+
+def _attach_base_of(aid):
+    """从完整配件 id 去掉末尾数字，得到基础名"""
+    m = re.search(r'(\d+)\s*$', aid)
+    return aid[:m.start()] if m else aid
+
+
+def _attach_suffixes(base):
+    """某基础名允许的后缀（枪械类型）；未列出的基础名默认允许 1~9"""
+    return list(ATTACH_SUFFIX_EXCEPT.get(base, range(1, 10)))
+
+
 # 兵种中文名（classSaves1~5 依次对应）
 CLASS_NAMES = ['工程兵', '雇佣兵', '将军', '狙击手', '坦克']
 
@@ -97,12 +154,13 @@ C_SECONDARY = '#1565c0'
 C_GOLD = '#b8860b'
 C_ATTACH = '#e65100'
 C_ARMOR = '#757575'
-# 品质配色：-1红 / 0黑 / 1青 / 2蓝紫 / 3金
+# 品质配色：-2深棕 / -1红 / 0黑 / 1青 / 2蓝紫 / 3金
+C_BROWN = '#5d4037'
 C_CYAN = '#00acc1'
 C_PURPLE = '#7b1fa2'
 
-RARITY_VALUES = ['-1', '0', '1', '2', '3']
-RARITY_COLORS = [C_PRIMARY, None, C_CYAN, C_PURPLE, C_GOLD]
+RARITY_VALUES = ['-2', '-1', '0', '1', '2', '3']
+RARITY_COLORS = [C_BROWN, C_PRIMARY, None, C_CYAN, C_PURPLE, C_GOLD]
 
 # 副武器（手枪 + 近战）与特殊武器的真实内部 id
 SECONDARY_GUNS = {'USP', 'Kriss Kard', 'Raffica', 'Glock 18', 'PP2000', 'FMG9',
@@ -129,17 +187,28 @@ def gun_id_colors():
             C_SECONDARY if g in SECONDARY_GUNS else C_PRIMARY for g in GUN_IDS]
 
 # 词条配色（按「一些说明.txt」分类）：
-#   红 = 显示前缀词条(acidChance/fireChance/...) + 元素武器专用 consumeLess
+#   红 = 显示前缀词条（acidChance/fireChance/iceChance/zapChance/explosive）
 #   蓝 = Chance2 变体（近战/飞刀/榴弹枪/火箭筒专用）
-#   灰 = 护甲专属 armorMore（实测只出现在护甲上）
-#   黑 = 隐藏特效(accuracyMore/...) 与特殊(fleshMore/damageMore)
-_EFFECT_RED = {'acidChance', 'fireChance', 'iceChance', 'zapChance', 'explosive', 'consumeLess'}
+#   紫 = 元素武器专用 consumeLess
+#   金 = 特殊（fleshMore/armorMore/damageMore）
+#   棕 = 负面词条（各 More 的 Less 对应 + jam）
+#   黑 = 隐藏特效（accuracyMore/rangeMore/...，默认色）
+_EFFECT_RED = {'acidChance', 'fireChance', 'iceChance', 'zapChance', 'explosive'}
 _EFFECT_BLUE = {'acidChance2', 'fireChance2', 'iceChance2', 'zapChance2'}
-_EFFECT_ARMOR = {'armorMore'}
+_EFFECT_PURPLE = {'consumeLess'}
+_EFFECT_GOLD = {'fleshMore', 'armorMore', 'damageMore'}
+_EFFECT_BROWN = {'accuracyLess', 'rangeLess', 'speedLess', 'clipLess', 'recoilLess',
+                 'fleshLess', 'armorLess', 'damageLess', 'jam'}
+_EFFECT_BLACK = {'accuracyMore', 'rangeMore', 'speedMore', 'clipMore', 'recoilMore',
+                 'critChance', 'critDmg'}
 EFFECT_COLORS = [
     C_PRIMARY if e in _EFFECT_RED else
     C_SECONDARY if e in _EFFECT_BLUE else
-    C_ARMOR if e in _EFFECT_ARMOR else None for e in EFFECTS
+    C_PURPLE if e in _EFFECT_PURPLE else
+    C_GOLD if e in _EFFECT_GOLD else
+    C_BROWN if e in _EFFECT_BROWN else
+    None if e in _EFFECT_BLACK else
+    None for e in EFFECTS
 ]
 
 # 兵种数据键：classSaves1~5（兼容错拼键 claes5）
@@ -242,21 +311,32 @@ class ColoredCombobox(ttk.Combobox):
 class ItemPanel(ttk.Frame):
     """某个兵种下的物品列表编辑器（gunInv / armorInv / attachInv）"""
 
-    def __init__(self, master, fields, sugg_ids, defaults, sugg_colors=None, max_items=None):
+    def __init__(self, master, fields, sugg_ids, defaults, sugg_colors=None,
+                 max_items=None, attach_filter=False):
         super().__init__(master)
         self.fields = fields          # [(key, 中文名, kind)]  kind: int/num/rarity/text
         self.sugg_ids = sugg_ids
         self.sugg_colors = sugg_colors or []
         self.defaults = defaults      # 新建物品的模板字典
         self.max_items = max_items    # 条目上限（None 表示不限制）
+        self.attach_filter = attach_filter  # 配件：按「适用枪械类型」过滤 id 下拉（UI 专用，不写入存档）
         self.inv = None               # 当前兵种的物品列表
         self.cur = None               # 当前选中的物品字典
         self._eff_none = False        # 当前物品的 effects 原值是否为 None
+        self._loading = False         # 程序填充表单期间屏蔽 trace，防止词条被误写回
 
         self.vars = {k: tk.StringVar() for k, _, _ in fields}
         # 表单输入变化时实时同步表格当前行（输入即见效果）
         for var in self.vars.values():
             var.trace_add('write', self._sync_cur_row)
+        # 配件：基础名/后缀 两个 UI 专用变量（不写入存档），拼成完整 id
+        if attach_filter:
+            self.base_var = tk.StringVar()
+            self.suffix_var = tk.StringVar()
+            self.base_var.trace_add('write', self._on_base_change)
+            self.suffix_var.trace_add('write', self._on_suffix_change)
+        else:
+            self.base_var = self.suffix_var = None
         self._entries = {}
         self._build()
         self.set_inv(None)
@@ -303,10 +383,29 @@ class ItemPanel(ttk.Frame):
         form = ttk.LabelFrame(bottom, text='编辑选中物品', padding=6)
         form.grid(row=0, column=0, sticky='nsew', padx=(0, 6))
         form.columnconfigure(1, weight=1)
-        for r, (key, label, kind) in enumerate(self.fields):
+        r = 0
+        for key, label, kind in self.fields:
+            if self.attach_filter and key == 'id':
+                # 配件：完整 id = 基础名 + 后缀数字，用两个下拉编辑；
+                # 后缀(枪械类型)受限，如 Heartbeat 不允许选 3、9
+                ttk.Label(form, text=label).grid(row=r, column=0, sticky='e', padx=2, pady=2)
+                id_frame = ttk.Frame(form)
+                id_frame.grid(row=r, column=1, sticky='ew', padx=2, pady=2)
+                id_frame.columnconfigure(0, weight=1)
+                self.base_combo = ColoredCombobox(
+                    id_frame, values=ATTACH_BASES,
+                    colors=[C_ATTACH] * len(ATTACH_BASES),
+                    textvariable=self.base_var, width=14)
+                self.base_combo.grid(row=0, column=0, sticky='ew')
+                self.suffix_combo = ttk.Combobox(id_frame, textvariable=self.suffix_var,
+                                                 state='readonly', width=5)
+                self.suffix_combo.grid(row=0, column=1, sticky='ew', padx=(2, 0))
+                self._update_suffix_options('')
+                r += 1
+                continue
             ttk.Label(form, text=label).grid(row=r, column=0, sticky='e', padx=2, pady=2)
             var = self.vars[key]
-            if kind == 'rarity':  # 品质：彩色下拉（-1红 0黑 1青 2蓝紫 3金）
+            if kind == 'rarity':  # 品质：彩色下拉（-2深棕 -1红 0黑 1青 2蓝紫 3金）
                 w = ColoredCombobox(form, values=RARITY_VALUES, colors=RARITY_COLORS,
                                     textvariable=var, width=12)
             elif kind == 'int':
@@ -318,6 +417,7 @@ class ItemPanel(ttk.Frame):
                                     textvariable=var, width=16)
             w.grid(row=r, column=1, sticky='ew', padx=2, pady=2)
             self._entries[key] = w
+            r += 1
 
         eff = ttk.LabelFrame(bottom, text='附魔词条（可增删）', padding=6)
         eff.grid(row=0, column=1, sticky='nsew')
@@ -372,6 +472,9 @@ class ItemPanel(ttk.Frame):
     def _clear_form(self):
         for key, _, _ in self.fields:
             self.vars[key].set('')
+        if self.attach_filter:
+            self.base_var.set('')
+            self.suffix_var.set('')
         self._eff_clear()
         self._eff_none = False
 
@@ -407,14 +510,60 @@ class ItemPanel(ttk.Frame):
         idx = int(self.tree.item(sel[0], 'values')[0]) - 1
         self.cur = self.inv[idx]
         self._eff_none = self.cur.get('effects') is None
+        # 填充表单期间屏蔽 trace：否则每次 set 都会触发 _read_form，
+        # 把此刻还是上一个物品（或为空）的词条列表误写进当前物品
+        self._loading = True
         for key, _, _ in self.fields:
             v = self.cur.get(key)
             self.vars[key].set('' if v is None else str(v))
+        self._loading = False
+        if self.attach_filter:
+            self._load_attach_id(self.vars['id'].get())
         self._eff_render(self.cur.get('effects') or [])
+
+    # ---------- 配件基础名 + 后缀（UI 专用，不写入存档） ----------
+    def _update_suffix_options(self, base):
+        """按基础名更新后缀下拉可选项（Heartbeat 特例排除 3、9，其余默认 1~9）"""
+        self.suffix_combo['values'] = [str(s) for s in _attach_suffixes(base)]
+
+    def _compose_id(self):
+        """把 基础名+后缀 拼成完整 id 写回表单；任一部分为空则 id 置空"""
+        b = self.base_var.get().strip()
+        s = self.suffix_var.get().strip()
+        self.vars['id'].set(b + s if b and s else '')
+
+    def _on_base_change(self, *_):
+        if self._loading:
+            return
+        b = self.base_var.get().strip()
+        self._update_suffix_options(b)
+        if not b:
+            return
+        cur = self.suffix_var.get().strip()
+        valid = [str(s) for s in _attach_suffixes(b)]
+        if cur not in valid:
+            self.suffix_var.set(valid[0])  # 触发 _on_suffix_change 重组 id
+        else:
+            self._compose_id()
+
+    def _on_suffix_change(self, *_):
+        if self._loading:
+            return
+        self._compose_id()
+
+    def _load_attach_id(self, aid):
+        """把存档里的完整 id 解析到 基础名+后缀 两个下拉（只读，不修改数据）"""
+        self._loading = True
+        m = re.search(r'(\d+)\s*$', aid)
+        base = _attach_base_of(aid)
+        self.base_var.set(base)
+        self.suffix_var.set(m.group(1) if m else '')
+        self._update_suffix_options(base)
+        self._loading = False
 
     def _sync_cur_row(self, *_args):
         """表单数值变化时，把当前选中行的表格显示同步（不重建表格、不丢选中）"""
-        if self.cur is None or self.inv is None:
+        if self._loading or self.cur is None or self.inv is None:
             return
         sel = self.tree.selection()
         if not sel:
@@ -585,6 +734,14 @@ class BasicPanel(ttk.Frame):
 # ---------------------------------------------------------------- 主窗口
 
 class EditorApp(tk.Tk):
+    # 各操作页签的备注（每页只放最关键的一条；完整对照表见 doc/数据对照表.txt）
+    TAB_NOTES = [
+        '改前先备份存档；改完点「保存」才会写盘。',
+        '伤害 / 射程 / 开火间隔 / 后坐力 / 价值均为倍率，不是绝对值！',
+        '护甲值 / 价值均为倍率，不是绝对值！',
+        '后缀数字 = 适用枪械类型，下拉已自动限制合法组合；对照表见「数据对照表.txt」',
+    ]
+
     def __init__(self):
         super().__init__()
         self.title('战火英雄2 存档编辑器')
@@ -626,10 +783,20 @@ class EditorApp(tk.Tk):
 
         left = ttk.Frame(body)
         body.add(left, weight=0)
+        # 上半：兵种选项（固定 5 行）
         ttk.Label(left, text='兵种', padding=(4, 2)).pack(anchor='w')
-        self.class_list = tk.Listbox(left, width=16, exportselection=False)
-        self.class_list.pack(fill='both', expand=True, padx=4, pady=2)
+        self.class_list = tk.Listbox(left, width=10, height=5, exportselection=False)
+        self.class_list.pack(fill='x', padx=4, pady=2)
         self.class_list.bind('<<ListboxSelect>>', self._on_class_select)
+
+        # 下半：备注栏（占满左栏剩余高度，随当前页签切换显示说明）
+        note_box = ttk.LabelFrame(left, text='备注', padding=4)
+        note_box.pack(fill='both', expand=True, padx=4, pady=(2, 4))
+        self.note_var = tk.StringVar()
+        # wraplength 固定较小值：文字自动换行，同时避免把左栏撑宽
+        self.note_label = ttk.Label(note_box, textvariable=self.note_var, foreground='gray',
+                                    anchor='nw', justify='left', wraplength=90, padding=(2, 2))
+        self.note_label.pack(fill='both', expand=True)
 
         self.nb = ttk.Notebook(body)
         body.add(self.nb, weight=1)
@@ -660,19 +827,22 @@ class EditorApp(tk.Tk):
 
         self.attach = ItemPanel(self.nb, [
             ('id', '配件名', 'text'), ('rarity', '品质', 'rarity'), ('level', '等级', 'int'),
-            ('modValue1', '数值1', 'num'), ('modValue2', '数值2', 'num'),
-            ('modValue3', '数值3', 'num'), ('modCost', '价值（倍率）', 'num'),
-        ], ATTACH_IDS, {
+            ('modValue1', '增益1', 'num'), ('modValue2', '增益2', 'num'),
+            ('modValue3', '负面效果减小倍率', 'num'), ('modCost', '价值（倍率）', 'num'),
+        ], ATTACH_BASES, {
             'type': 'attach', 'id': 'Zap2', 'rarity': 0, 'level': 1,
             'modValue1': 1.0, 'modValue2': 1.0, 'modValue3': 1.0,
             'modCost': 1.0, 'effects': None,
-        }, [C_ATTACH] * len(ATTACH_IDS), max_items=12)
+        }, [C_ATTACH] * len(ATTACH_BASES), max_items=12, attach_filter=True)
         self.nb.add(self.attach, text='配件')
 
         # 状态栏
         self.status_var = tk.StringVar()
         ttk.Label(self, textvariable=self.status_var, relief='sunken',
                   anchor='w').pack(fill='x', side='bottom')
+        # 备注栏内容随当前页签切换（初始显示第一个页签）
+        self.nb.bind('<<NotebookTabChanged>>', self._on_tab_changed)
+        self._on_tab_changed()
 
     # ---------- 文件 ----------
     def open_file(self):
@@ -803,6 +973,14 @@ class EditorApp(tk.Tk):
         self.gun.set_inv(obj.get('gunInv') if obj else None)
         self.armor.set_inv(obj.get('armorInv') if obj else None)
         self.attach.set_inv(obj.get('attachInv') if obj else None)
+
+    def _on_tab_changed(self, _evt=None):
+        """切换页签时更新左栏备注说明"""
+        try:
+            idx = self.nb.index(self.nb.select())
+        except tk.TclError:
+            idx = 0
+        self.note_var.set(self.TAB_NOTES[idx] if 0 <= idx < len(self.TAB_NOTES) else '')
 
     def _id_tag(self, parent, key):
         """JSON 视图中枪械 id 的配色标签（主武器红/副武器蓝/特殊武器黄）"""

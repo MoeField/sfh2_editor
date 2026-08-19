@@ -1,12 +1,13 @@
 # 战火英雄2 存档编辑器（SFH2 Save Editor）
 
 一个 Windows 桌面小工具，用来直接修改 Flash 游戏《战火英雄2》(Strike Force Heroes 2) 的 `.sol` 存档：
-金钱、等级、迷彩、每把枪、防弹衣、配件的各项数值，以及附魔词条（可重复，总数上限 40 个）。
+金钱、等级、迷彩、每把枪、防弹衣、配件的各项数值，以及附加词条（可重复，总数上限我手动限制为 40 个）。
 
 - 界面：tkinter 桌面图形界面
 - 存档格式：AMF3 编码的 `.sol` 文件（通过 Py3AMF 解析，不改动编码）
 - 直接读写存档，不产生中间文件
 
+<!-- https://strikeforceheroes2.fandom.com/wiki  这里有相对完整的参考资料（需要魔法） -->
 ---
 
 ## 一、直接使用：可运行的 exe 在哪
@@ -62,8 +63,6 @@ python -m venv .venv
 pip install py3amf                # 核心依赖（纯 Python，无编译）
 python sfh2_editor.py
 ```
-
-> 说明：`pyproject.toml` 里还声明了 `numpy`，但编辑器本身**不需要**它，pip 方式只装 `py3amf` 即可运行。
 
 ---
 
