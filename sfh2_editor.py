@@ -325,6 +325,12 @@ class ItemPanel(ttk.Frame):
         self._eff_none = False        # 当前物品的 effects 原值是否为 None
         self._loading = False         # 程序填充表单期间屏蔽 trace，防止词条被误写回
 
+        # 词条按类型计数：类型名 → 数量（0 = 不含该词条），写回时按数量展开
+        self.eff_vars = {e: tk.StringVar(value='0') for e in EFFECTS}
+        self._extra_eff_vars = {}     # 存档里出现的非标准词条（原样保留）
+        self._extra_eff_widgets = []
+        self._eff_cols = 4            # 词条网格列数
+
         self.vars = {k: tk.StringVar() for k, _, _ in fields}
         # 表单输入变化时实时同步表格当前行（输入即见效果）
         for var in self.vars.values():
@@ -419,30 +425,14 @@ class ItemPanel(ttk.Frame):
             self._entries[key] = w
             r += 1
 
-        eff = ttk.LabelFrame(bottom, text='附魔词条（可增删）', padding=6)
+        eff = ttk.LabelFrame(bottom, text='附魔词条（按类型设置数量，0 = 不含）', padding=6)
         eff.grid(row=0, column=1, sticky='nsew')
-        # 词条总数上限 40 = 5 栏 × 8 行；不限种类，同一词条可重复任意次
-        self.eff_max = 40
-        self.eff_cols = 5
-        self.eff_rows = self.eff_max // self.eff_cols
-        cols_frame = ttk.Frame(eff)
-        cols_frame.pack(fill='both', expand=True, padx=2, pady=2)
-        self.eff_lists = []
-        for c in range(self.eff_cols):
-            cols_frame.columnconfigure(c, weight=1)
-            lb = tk.Listbox(cols_frame, height=self.eff_rows, selectmode='extended',
-                            exportselection=False)
-            lb.grid(row=0, column=c, sticky='nsew', padx=(0, 2 if c < self.eff_cols - 1 else 0))
-            self.eff_lists.append(lb)
-        row = ttk.Frame(eff)
-        row.pack(fill='x', padx=2, pady=2)
-        self.eff_var = tk.StringVar()
-        eff_combo = ColoredCombobox(row, values=EFFECTS, colors=EFFECT_COLORS,
-                                    textvariable=self.eff_var, width=12)
-        eff_combo.pack(side='left')
-        ttk.Button(row, text='添加', width=6, command=self.add_effect).pack(side='left', padx=3)
-        ttk.Button(row, text='移除选中', width=8, command=self.del_effect).pack(side='left')
-        ttk.Label(eff, text='词条强度由游戏自动计算 | 上限 %d 个' % self.eff_max,
+        # 每种词条一个数量框：数量 = 写回时重复的次数，不限种类总数
+        self.eff_grid = ttk.Frame(eff)
+        self.eff_grid.pack(fill='both', expand=True, padx=2, pady=2)
+        for i, name in enumerate(EFFECTS):
+            self._place_eff(name, i, EFFECT_COLORS[i], self.eff_vars[name])
+        ttk.Label(eff, text='数量 = 该词条的重复次数，0 表示不包含；强度由游戏自动计算',
                   foreground='gray').pack(anchor='w', padx=2)
 
         self.rowconfigure(0, weight=1)
@@ -478,28 +468,53 @@ class ItemPanel(ttk.Frame):
         self._eff_clear()
         self._eff_none = False
 
-    # ---------- 词条（5 栏展示，逻辑上仍是单个列表） ----------
+    # ---------- 词条（按类型计数，写回时按数量展开） ----------
+    def _place_eff(self, name, index, color, var):
+        """在词条网格中放一组「名称 + 数量」"""
+        row, col = divmod(index, self._eff_cols)
+        lbl = ttk.Label(self.eff_grid, text=name, foreground=color or 'black', anchor='e')
+        lbl.grid(row=row, column=col * 2, sticky='e', padx=(4, 2), pady=1)
+        sp = tk.Spinbox(self.eff_grid, from_=0, to=999, width=3,
+                        textvariable=var, justify='center')
+        sp.grid(row=row, column=col * 2 + 1, sticky='w', padx=(0, 6), pady=1)
+        return lbl, sp
+
     def _eff_clear(self):
-        for lb in self.eff_lists:
-            lb.delete(0, 'end')
+        for var in self.eff_vars.values():
+            var.set('0')
+        self._eff_render_extras({})
 
     def _eff_render(self, effects):
-        """把词条列表按 5 栏 × 每栏 eff_rows 行渲染"""
-        self._eff_clear()
-        for i, e in enumerate(effects):
-            self.eff_lists[i // self.eff_rows].insert('end', e)
+        """把词条列表换算成各类型的数量"""
+        counts = {}
+        for e in effects or []:
+            counts[e] = counts.get(e, 0) + 1
+        for name, var in self.eff_vars.items():
+            var.set(str(counts.get(name, 0)))
+        self._eff_render_extras(counts)
 
-    def _eff_all(self):
-        """按栏顺序读出全部词条（恢复为单个扁平列表）"""
-        return [lb.get(i) for lb in self.eff_lists for i in range(lb.size())]
+    def _eff_render_extras(self, counts):
+        """非标准词条（不在 EFFECTS 中）补行显示，原样保留并可改数量"""
+        for w in self._extra_eff_widgets:
+            w.destroy()
+        self._extra_eff_widgets = []
+        self._extra_eff_vars = {}
+        known = set(EFFECTS)
+        extras = sorted(n for n in counts if n not in known)
+        for j, name in enumerate(extras):
+            var = tk.StringVar(value=str(counts[name]))
+            self._extra_eff_vars[name] = var
+            lbl, sp = self._place_eff(name, len(EFFECTS) + j, C_BROWN, var)
+            self._extra_eff_widgets += [lbl, sp]
 
-    def _eff_selected_indices(self):
-        """所有栏中选中项对应的扁平列表下标（降序）"""
-        idx = []
-        for c, lb in enumerate(self.eff_lists):
-            for i in reversed(lb.curselection()):
-                idx.append(c * self.eff_rows + i)
-        return sorted(idx, reverse=True)
+    def _eff_collect(self):
+        """按数量展开词条列表；未知词条排在标准词条之后（顺序不要求与存档一致）"""
+        out = []
+        for name in EFFECTS:
+            out.extend([name] * max(0, parse_int(self.eff_vars[name].get(), 0)))
+        for name in sorted(self._extra_eff_vars):
+            out.extend([name] * max(0, parse_int(self._extra_eff_vars[name].get(), 0)))
+        return out
 
     def _on_select(self, _evt):
         sel = self.tree.selection()
@@ -589,7 +604,7 @@ class ItemPanel(ttk.Frame):
             else:
                 self.cur[key] = s
         # 词条：删空时保留原类型（原为 None 则写回 None）
-        eff = self._eff_all()
+        eff = self._eff_collect()
         self.cur['effects'] = None if (not eff and self._eff_none) else eff
 
     def apply(self):
@@ -646,33 +661,6 @@ class ItemPanel(ttk.Frame):
 
     def move_down(self):
         self._move(1)
-
-    def add_effect(self):
-        if self.cur is None:
-            return
-        name = self.eff_var.get().strip()
-        if not name:
-            return
-        eff = self.cur.get('effects')
-        if eff is None:
-            eff = self.cur['effects'] = []
-        # 词条总数上限 40（不限种类，可全部重复同一词条）
-        if len(eff) >= self.eff_max:
-            messagebox.showwarning('已达上限', '词条最多 %d 个，不能继续添加' % self.eff_max)
-            return
-        eff.append(name)
-        self._eff_render(eff)
-
-    def del_effect(self):
-        if self.cur is None:
-            return
-        eff = self.cur.get('effects')
-        if not eff:
-            return
-        for i in self._eff_selected_indices():
-            if i < len(eff):
-                del eff[i]
-        self._eff_render(eff)
 
 
 # ---------------------------------------------------------------- 基础属性面板

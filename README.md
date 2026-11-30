@@ -1,11 +1,23 @@
 # 战火英雄2 存档编辑器（SFH2 Save Editor）
 
 一个 Windows 桌面小工具，用来直接修改 Flash 游戏《战火英雄2》(Strike Force Heroes 2) 的 `.sol` 存档：
-金钱、等级、迷彩、每把枪、防弹衣、配件的各项数值，以及附加词条（可重复，总数上限我手动限制为 40 个）。
+金钱、等级、迷彩、每把枪、防弹衣、配件的各项数值，以及附加词条（按类型设置重复数量，0 表示不含）。
 
 - 界面：tkinter 桌面图形界面
 - 存档格式：AMF3 编码的 `.sol` 文件（通过 Py3AMF 解析，不改动编码）
 - 直接读写存档，不产生中间文件
+
+---
+
+## 网页版（免安装）
+
+`web/` 目录是纯前端版本，直接打开 `web/index.html` 即可使用，也可以托管到任意静态服务器：
+
+- 支持 `.sol` 与 `.sfh2`，解析与修改全部在浏览器本地完成，不会上传存档。
+- 若浏览器支持 File System Access API（Chrome / Edge），打开存档后「保存」会直接写回原文件；否则会下载修改后的存档，手动替换原文件即可。
+- 仓库附带 GitHub Pages 工作流 [.github/workflows/pages.yml](.github/workflows/pages.yml)：在仓库 Settings → Pages 将 Source 设为 **GitHub Actions**，合并到 `main` 后会自动发布到 `https://moefield.github.io/sfh2_editor/`。
+
+---
 
 <!-- https://strikeforceheroes2.fandom.com/wiki  这里有相对完整的参考资料（需要魔法） -->
 ---
@@ -34,6 +46,7 @@
 | `pyproject.toml` / `uv.lock` / `.python-version` | uv 项目配置与依赖锁文件 |
 | `.venv\` | 本项目虚拟环境（Python + 依赖都装在里面） |
 | `doc\一些说明.txt`、`doc\枪械说明.txt` | 游戏数据参考资料（词条/枪械 id 来源） |
+| `web\` | 网页版编辑器（纯前端，免安装） |
 | `sfh2_editor_config.json` | 运行时自动生成的配置文件（记录上次存档路径） |
 | `.gitignore`、`README.md` | 项目辅助与说明文件 |
 
