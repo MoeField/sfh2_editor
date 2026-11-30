@@ -1,87 +1,134 @@
-============================================
-  战火英雄2 存档编辑器  数据对照表
-============================================
+战火英雄 2 存档编辑器 · 数据对照表（源码核实版）
+========================================================================
 
-一、配件后缀数字 → 适用枪械类型
---------------------------------------------
-  1  突击步枪（Assault Rifles）
-  2  冲锋枪（SMGs）
-  3  双持左轮手枪（Dual Magnums，将军独占）
-  4  狙击枪（Sniper Rifles，狙击手独占）
-  5  霰弹枪（Shotguns）
-  6  机枪（Machine Guns，雇佣兵独占）
-  7  火箭筒（Rocket Launchers，雇佣兵独占）
-  8  榴弹发射器（Grenade Launchers）
-  9  喷射器（Elementals，坦克/重装独占）
+数据来源
+------------------------------------------------------------------------
+  v1.8 英文原版、西部苦力怕汉化版、汉化重制版三个 SWF。
+  使用 JPEXS 26.6.0 反编译核对；不再把 Wiki 的 Available for 表当作
+  最终依据。完整枪械 ID、词条计算和存档结构见 doc/枪械说明.md。
 
-  配件 id = 基础名 + 后缀数字，例如 Heartbeat5 = 心跳传感器（霰弹枪版）。
-  B 变体是单枪械类型的强化版：AcidB / FireB / IceB / ZapB = 榴弹发射器版（8），
-  HPB / FMJB = 火箭筒版（7）。
+版本简称：原版 = 英文原版；西部 = 西部苦力怕汉化版；重制 = 汉化重制版。
 
-二、各配件合法后缀（来自 fandom wiki「Available for」）
---------------------------------------------
-  元素弹族：
-    Fire   燃烧弹      2, 5, 8     FireB  榴弹发射器版   8
-    Ice    液氮弹      2, 3, 8     IceB   榴弹发射器版   8
-    Acid   腐蚀弹      2, 8        AcidB  榴弹发射器版   8
-    Zap    电磁弹      2, 3, 8     ZapB   榴弹发射器版   8
+一、三版数据规模
+------------------------------------------------------------------------
+  项目                    原版 / 西部          重制
+  可用枪械 ID             83                   101
+  配件完整 ID             57                   72
+  常规护甲 ID              9                   16
+  配件倍率字段             modValue1～3         modValue1～4
 
-  穿甲 / 空尖：
-    HP     空尖弹      1, 3, 4, 6  HPB    火箭筒版(反人员) 7
-    FMJ    FMJ 弹      1, 3, 4, 6  FMJB   火箭筒版(反坦克) 7
+  枪械数量不含场景、炮塔、AI 等内部 ID，但包含 Wand 等特殊武器。
+  配件数量包含 Scope10；常规护甲不含垃圾、Hero 系列和 none。
 
-  其他：
-    Loudener   增噪器      1, 5
-    Consume    节能转换器  9
-    Flux       磁通电容    7, 8
-    Heartbeat  心跳传感器  1, 4, 5, 6, 7, 8（无 2 / 3 / 9）
-    Mag        扩容弹匣    1, 2, 4, 5, 6
-    Grip       握把        2, 6
-    HAMR       HAMR        1, 6
-    Inject     燃料喷射器  9
-    Laser Sight 激光瞄准器 1, 3, 4
-    ACOG       ACOG        4
-    Red Dot    红点        2, 6
-    Silencer   消音器      2, 3
-    Thermal    热成像      4
-    Long Barrel 长枪管     5
-    Locater    目标定位器  7
-    Hair Trigger 扳机      3, 5
-    Plate      偏转板      9
+二、配件后缀数字 → 主武器类型
+------------------------------------------------------------------------
+  1  突击步枪        2  冲锋枪          3  双持马格南（将军）
+  4  狙击步枪        5  霰弹枪          6  机枪（雇佣兵）
+  7  火箭/导弹       8  榴弹发射器      9  元素武器（坦克）
+ 10  特殊配件（Scope10），不是普通枪种
 
-  编辑器里后缀下拉只会列出上面对应配件真实存在的类型，应该选不到非法组合。
+  完整配件 ID = 基础名 + 后缀，例如 Heartbeat5。
+  B 是基础名的一部分，不代表后缀：FireB8、FMJB7。
 
-三、品质颜色
---------------------------------------------
-  -2 深棕  -1 红  0 黑（普通）  1 青  2 蓝紫  3 金（最好）
+三、原版 / 西部的合法配件后缀
+------------------------------------------------------------------------
+  Acid         2                 AcidB       8
+  Fire         2, 5              FireB       8
+  Ice          2, 3              IceB        8
+  Zap          2, 3              ZapB        8
+  HP           1, 3, 4, 6        HPB         7
+  FMJ          1, 3, 4, 6        FMJB        7
+  Loudener     1, 5              Consume     9
+  Flux         7, 8              Heartbeat   1, 4, 5, 6, 7, 8
+  Mag          1, 2, 4, 5, 6     Grip        2, 6
+  HAMR         1, 6              Inject      9
+  Laser Sight  1, 3, 4           ACOG        4
+  Red Dot      2, 6              Silencer    2, 3
+  Thermal      4                 Long Barrel 5
+  Locater      7                 Hair Trigger 3, 5
+  Plate        9                 Scope       10
 
-四、附魔词条颜色
---------------------------------------------
-  红：显示前缀词条（acidChance / fireChance / iceChance / zapChance / explosive）
-  蓝：Chance2 变体（近战 / 飞刀 / 榴弹枪 / 火箭筒专用）
-  紫：元素武器专用 consumeLess
-  金：特殊（fleshMore / armorMore / damageMore）
-  棕：负面词条（accuracyLess / clipLess / jam 等）
-  黑：隐藏特效（accuracyMore / rangeMore / ...）
+  特别注意：Fire8、Ice8、Zap8、Acid8 在这两个版本中不存在。
+  榴弹版应写 FireB8、IceB8、ZapB8、AcidB8。
 
-  词条按类型设置数量，数量即重复次数，0 表示不包含。
+四、重制版的配件规则变化
+------------------------------------------------------------------------
+  ACOG         1, 4              Acid         2, 5
+  AcidB        7, 8              FireB        7, 8
+  IceB         7, 8              ZapB         7, 8
+  FMJB         7, 8              HPB          7, 8
+  Long Barrel  1, 2, 5           Silencer     1, 2, 3
+  Flashlight   1, 2（新增）      Holographic  1, 6（新增）
 
-五、数值都是倍率（不是绝对值！）
---------------------------------------------
-  枪械：伤害 / 射程 / 开火间隔 / 后坐力 / 价值
-  防弹衣：护甲值 / 价值
-  配件：增益1 / 增益2 / 负面效果减小倍率 / 价值
+  未列出的基础名沿用原版 / 西部规则。以上变化净增 15 个完整配件 ID。
+  重制版新增 18 个枪械 ID 和 7 件 Heavy 护甲，完整清单见枪械说明.md。
 
-  例如伤害 2.0 表示两倍伤害，写成 100 会直接毁掉武器平衡。
+五、30 个真实词条
+------------------------------------------------------------------------
+  元素 / 前缀：
+    acidChance   fireChance   iceChance   zapChance   explosive
+    acidChance2  fireChance2  iceChance2  zapChance2
 
-六、数量上限
---------------------------------------------
-  枪械 18 把 / 防弹衣 6 件 / 配件 12 个 / 附加词条不限（按类型填数量）
+  正向 / 隐藏 / 特殊：
+    accuracyMore  rangeMore   speedMore   clipMore    recoilMore
+    critChance    critDmg     consumeLess fleshMore   armorMore
+    damageMore
 
-七、常用提醒
---------------------------------------------
-  · 修改前先备份存档（复制 .sol 文件）。
-  · 修改时先关闭游戏，否则存档可能被游戏覆盖。
-  · 改完必须点「保存」才会写盘。
-  · 存档位置一般在：
-    C:\Users\你的用户名\AppData\Roaming\Macromedia\Flash Player\#SharedObjects
+  负向：
+    accuracyLess  rangeLess   speedLess   clipLess    recoilLess
+    consumeMore   fleshLess   armorLess   damageLess  jam
+
+  词条数量就是 effects 数组中的重复次数，0 表示不包含。
+  数值加减或乘法类词条会逐项计算；jam、explosive、critDmg 这类
+  赋值 / 布尔效果重复后没有额外收益。
+
+  注意拼写：acidChanc（少 e）不是有效词条。
+  consumeMore 在三版源码中实际修改 shootDelay；consumeLess 只有
+  extra 标记和显示文案，未找到对应的战斗数值修改分支。
+
+六、倍率与等级公式
+------------------------------------------------------------------------
+  线性基础值 = 最小值 + (最大值 - 最小值) / 49 × (等级 - 1)
+
+  枪械：
+    最终伤害 = 线性基础伤害 × modDmg
+    最终射程 = round(基础射程 × modRange)
+    最终后坐 = 基础后坐 × modRecoil
+    开火间隔 = 基础间隔 × modDelay
+    最终价值 = round(等级基础价值 × modCost)
+    之后再逐项应用 effects。
+
+  防弹衣：
+    最终护甲 = round(线性基础护甲 × modArmor)
+    最终价值 = round(等级基础价值 × modCost)
+
+  原版 / 西部配件：
+    value1 ×= modValue1
+    value2 ×= modValue2
+    value3 ×= (2 - modValue3)   // 第三项是负面效果修正
+
+  重制版配件：
+    value1 ×= modValue1
+    value2 ×= modValue2
+    value3 ×= modValue3
+    value4 ×= (2 - modValue4)   // 第四项才是负面效果修正
+
+  公式不会把等级钳制在 50；超过 50 级仍会继续外推。
+
+七、品质、数量和装备槽位
+------------------------------------------------------------------------
+  正常随机品质：-2、-1、0、1、2、3。
+  颜色：-2 深棕；-1 红；0 普通；1 青；2 蓝紫；3 金。
+
+  商店 / 领取时上限：枪械 18、防弹衣 6、配件 12。
+  这些不是读档时的强制截断，超出上限的修改存档仍可能被读取。
+
+  primary、secondary、armor、primaryAttach 保存的是背包数组下标，
+  不是物品 ID。primaryAttach = -1 表示未装备配件。
+
+八、跨版本与安全提醒
+------------------------------------------------------------------------
+  · 重制版旧配件若没有 modValue4，第四项属性有产生 NaN 的风险。
+  · 不要把重制版新增物品写入原版 / 西部存档。
+  · 配件 effects 不参与原版配件的最终属性计算，不要照搬枪械词条。
+  · 修改前备份并关闭游戏；不要一次同时引入多个异常值。
