@@ -12,48 +12,50 @@
 
   // ---------------------------------------------------------------- 已知数据
 
-  // 附魔词条（与桌面版一致）
+  // 30 个真实词条；未知词条仍会在原物品中保留并单独显示。
   var EFFECTS = [
     'acidChance', 'fireChance', 'iceChance', 'zapChance', 'explosive',
     'acidChance2', 'fireChance2', 'iceChance2', 'zapChance2',
     'accuracyMore', 'rangeMore', 'speedMore', 'clipMore', 'recoilMore',
     'critChance', 'critDmg', 'consumeLess', 'fleshMore', 'armorMore', 'damageMore',
     'accuracyLess', 'rangeLess', 'speedLess', 'clipLess', 'recoilLess',
-    'armorLess', 'jam'
+    'consumeMore', 'fleshLess', 'armorLess', 'damageLess', 'jam'
   ];
 
-  var GUN_IDS = [
-    'Wand', 'Hammer', 'Saber',
-    'ACR', 'AK 12', 'AKS', 'AMT', 'Barrett', 'Bizon', 'Carbonite Gun', 'Cerberus',
-    'Commando', 'DSR1', 'Dragunov', 'FMG9', 'Famas', 'First Blood', 'Five Seven',
-    'Flamethrower', 'G11', 'G36', 'Garbage', 'Gauss Rifle', 'Glock 18',
-    'Intervention', 'Jackhammer', 'Judgement', 'Katana', 'Kriss Kard', 'L118A',
-    'LSW', 'M32', 'M60', 'MK 48', 'MP9', 'No Name', 'PKP', 'PP2000', 'Prod',
-    'R870', 'RCP 90', 'Raffica', 'Raging Judge', 'SPAS 12', 'Scar', 'Sheep',
-    'Stinger', 'Taurus 44', 'The Patriot', 'Thor', 'Thumper', 'Type 95', 'UMP',
-    'USP', 'XM 25', 'f1216', 'f500'
+  var BASE_GUN_IDS = [
+    'Wand', 'Saber', 'Hammer', 'Sheep', 'Garbage',
+    'M4A4', 'Type 95', 'Famas', 'XM8', 'Scar', 'AK 12', 'ARX 160', 'F2000',
+    'AKS', 'UMP', 'G36', 'Bizon', 'RCP 90', 'PDW', 'The Patriot', 'ACR',
+    'Thor', 'MP412', 'f357', 'Taurus 44', 'Raging Bull', 'Raging Judge', 'No Name', 'f500',
+    'G11', 'G3', 'MK 14', 'Dragunov', 'Barrett', 'DSR1', 'L118A', 'Intervention',
+    'Jackhammer', 'USAS 12', 'f1216', 'KSG', 'Neostead', 'R870', 'SPAS 12', 'Judgement',
+    'MK 48', 'PKP', 'M60', 'IAR', 'LSW', 'AUG', 'Minigun', 'Cerberus',
+    'RPG', 'Stinger', 'Javelin', 'Commando',
+    'XM 25', 'EX 41', 'M32', 'Thumper',
+    'Flamethrower', 'Cobra', 'Carbonite Gun', 'Gauss Rifle',
+    'USP', 'Beretta Px4', 'M1911', 'P99', 'Five Seven', 'AMT', 'Kriss Kard',
+    'Desert Eagle', 'Raffica', 'Glock 18', 'FMG9', 'MP9', 'PP2000',
+    'Katana', 'Prod', 'Knife', 'First Blood', 'Wrench'
+  ];
+  var REMASTER_GUN_IDS = [
+    'PM9', 'Skorpion', 'sMP412', 'sNo Name', 'sRaging Bull', 'sRaging Judge',
+    'sTaurus 44', 'sThor', 'sf357', 'sf500', 'UZI', 'Vector', 'dDesert Eagle',
+    'AWM', 'Extreme Gun', 'M4EX', 'MP5K', 'SKS'
   ];
 
-  var ARMOR_IDS = ['Aerogel', 'Blast', 'Kevlar', 'Magnetic', 'Military', 'Oobleck',
+  var BASE_ARMOR_IDS = ['Aerogel', 'Blast', 'Kevlar', 'Magnetic', 'Military', 'Oobleck',
     'Static', 'Superalloy', 'Titanium'];
+  var REMASTER_ARMOR_IDS = ['Heavy Ammo', 'Heavy Armor', 'Heavy Explode', 'Heavy HP',
+    'Heavy Power', 'Heavy R1', 'Heavy R2'];
 
-  var ATTACH_BASES = [
-    'Fire', 'FireB', 'Ice', 'IceB', 'Acid', 'AcidB',
-    'Zap', 'ZapB', 'HP', 'HPB', 'FMJ', 'FMJB',
-    'Loudener', 'Consume', 'Flux', 'Heartbeat', 'Mag',
-    'Grip', 'HAMR', 'Inject', 'Laser Sight', 'ACOG',
-    'Red Dot', 'Silencer', 'Thermal', 'Long Barrel',
-    'Locater', 'Hair Trigger', 'Plate'
-  ];
-
-  var ATTACH_SUFFIX_EXCEPT = {
-    'Fire': [2, 5, 8],
+  var BASE_ATTACH_SUFFIXES = {
+    'Fire': [2, 5],
     'FireB': [8],
-    'Ice': [2, 3, 8],
+    'Ice': [2, 3],
     'IceB': [8],
-    'Acid': [2, 8],
+    'Acid': [2],
     'AcidB': [8],
-    'Zap': [2, 3, 8],
+    'Zap': [2, 3],
     'ZapB': [8],
     'HP': [1, 3, 4, 6],
     'HPB': [7],
@@ -75,14 +77,33 @@
     'Long Barrel': [5],
     'Locater': [7],
     'Hair Trigger': [3, 5],
-    'Plate': [9]
+    'Plate': [9],
+    'Scope': [10]
   };
+  var REMASTER_ATTACH_SUFFIXES = Object.assign({}, BASE_ATTACH_SUFFIXES, {
+    'ACOG': [1, 4],
+    'Acid': [2, 5],
+    'AcidB': [7, 8],
+    'FireB': [7, 8],
+    'IceB': [7, 8],
+    'ZapB': [7, 8],
+    'FMJB': [7, 8],
+    'HPB': [7, 8],
+    'Long Barrel': [1, 2, 5],
+    'Silencer': [1, 2, 3],
+    'Flashlight': [1, 2],
+    'Holographic': [1, 6]
+  });
 
   var CLASS_NAMES = ['工程兵', '雇佣兵', '将军', '狙击手', '坦克'];
 
-  var SECONDARY_GUNS = ['USP', 'Kriss Kard', 'Raffica', 'Glock 18', 'PP2000', 'FMG9',
-    'MP9', 'Five Seven', 'First Blood', 'Katana'];
-  var SPECIAL_GUNS = ['Wand', 'Hammer', 'Saber', 'Sheep', 'Garbage'];
+  var SECONDARY_GUNS = ['USP', 'Beretta Px4', 'M1911', 'P99', 'Five Seven', 'AMT',
+    'Kriss Kard', 'Desert Eagle', 'Raffica', 'Glock 18', 'FMG9', 'MP9', 'PP2000',
+    'Katana', 'Prod', 'Knife', 'First Blood', 'Wrench',
+    'PM9', 'Skorpion', 'sMP412', 'sNo Name', 'sRaging Bull', 'sRaging Judge',
+    'sTaurus 44', 'sThor', 'sf357', 'sf500'];
+  var SPECIAL_GUNS = ['Wand', 'Saber', 'Hammer', 'Sheep', 'Garbage',
+    'AWM', 'Extreme Gun', 'M4EX', 'MP5K', 'SKS'];
 
   // 枪械下拉分类排序：特殊(0) → 主武器(1) → 副武器(2)
   function gunCatOrder(g) {
@@ -90,10 +111,44 @@
     if (SECONDARY_GUNS.indexOf(g) >= 0) return 2;
     return 1;
   }
-  var GUN_IDS_SORTED = GUN_IDS.slice().sort(function (a, b) {
-    var d = gunCatOrder(a) - gunCatOrder(b);
-    return d !== 0 ? d : GUN_IDS.indexOf(a) - GUN_IDS.indexOf(b);
-  });
+
+  function sortGunIds(ids) {
+    return ids.slice().sort(function (a, b) {
+      var d = gunCatOrder(a) - gunCatOrder(b);
+      return d !== 0 ? d : ids.indexOf(a) - ids.indexOf(b);
+    });
+  }
+
+  function makeAttachIds(rules) {
+    var ids = [];
+    Object.keys(rules).forEach(function (base) {
+      rules[base].forEach(function (suffix) { ids.push(base + suffix); });
+    });
+    return ids;
+  }
+
+  var VERSION_DATA = {
+    legacy: {
+      label: '原版 / 西部苦力怕版',
+      guns: BASE_GUN_IDS,
+      gunsSorted: sortGunIds(BASE_GUN_IDS),
+      armors: BASE_ARMOR_IDS,
+      attachSuffixes: BASE_ATTACH_SUFFIXES,
+      attachIds: makeAttachIds(BASE_ATTACH_SUFFIXES)
+    },
+    remaster: {
+      label: '汉化重制版',
+      guns: BASE_GUN_IDS.concat(REMASTER_GUN_IDS),
+      gunsSorted: sortGunIds(BASE_GUN_IDS.concat(REMASTER_GUN_IDS)),
+      armors: BASE_ARMOR_IDS.concat(REMASTER_ARMOR_IDS),
+      attachSuffixes: REMASTER_ATTACH_SUFFIXES,
+      attachIds: makeAttachIds(REMASTER_ATTACH_SUFFIXES)
+    }
+  };
+
+  function versionData() {
+    return VERSION_DATA[state.version];
+  }
 
   var RARITY_VALUES = ['-2', '-1', '0', '1', '2', '3'];
 
@@ -113,7 +168,7 @@
   var EFFECT_PURPLE = ['consumeLess'];
   var EFFECT_GOLD = ['fleshMore', 'armorMore', 'damageMore'];
   var EFFECT_BROWN = ['accuracyLess', 'rangeLess', 'speedLess', 'clipLess',
-    'recoilLess', 'fleshLess', 'armorLess', 'damageLess', 'jam'];
+    'recoilLess', 'consumeMore', 'fleshLess', 'armorLess', 'damageLess', 'jam'];
 
   function effectColor(name) {
     if (EFFECT_RED.indexOf(name) >= 0) return COLORS.primary;
@@ -171,13 +226,23 @@
     { key: 'modCost', label: '价值（倍率）', kind: 'num' }
   ];
 
-  var ATTACH_FIELDS = [
+  var ATTACH_FIELDS_LEGACY = [
     { key: 'id', label: '配件名', kind: 'attach' },
     { key: 'rarity', label: '品质', kind: 'rarity' },
     { key: 'level', label: '等级', kind: 'int' },
     { key: 'modValue1', label: '增益1', kind: 'num' },
     { key: 'modValue2', label: '增益2', kind: 'num' },
     { key: 'modValue3', label: '负面效果减小倍率', kind: 'num' },
+    { key: 'modCost', label: '价值（倍率）', kind: 'num' }
+  ];
+  var ATTACH_FIELDS_REMASTER = [
+    { key: 'id', label: '配件名', kind: 'attach' },
+    { key: 'rarity', label: '品质', kind: 'rarity' },
+    { key: 'level', label: '等级', kind: 'int' },
+    { key: 'modValue1', label: '增益1', kind: 'num' },
+    { key: 'modValue2', label: '增益2', kind: 'num' },
+    { key: 'modValue3', label: '增益3', kind: 'num' },
+    { key: 'modValue4', label: '负面效果减小倍率', kind: 'num' },
     { key: 'modCost', label: '价值（倍率）', kind: 'num' }
   ];
 
@@ -205,7 +270,7 @@
     attach: {
       title: '配件',
       invKey: 'attachInv',
-      fields: ATTACH_FIELDS,
+      fields: ATTACH_FIELDS_LEGACY,
       limit: LIMITS.attach,
       attach: true,
       defaults: {
@@ -236,6 +301,7 @@
     fileName: '',
     fileHandle: null,
     dirty: false,
+    version: 'legacy',
     classKey: null,
     classMap: [],
     classButtons: {}
@@ -257,6 +323,7 @@
     els.empty = document.getElementById('empty');
     els.dropZone = document.getElementById('dropZone');
     els.workspace = document.getElementById('workspace');
+    els.versionSelect = document.getElementById('versionSelect');
     els.classList = document.getElementById('classList');
     els.fileInfo = document.getElementById('fileInfo');
     els.tabs = document.getElementById('tabs');
@@ -273,13 +340,18 @@
     els.modalClose = document.getElementById('modalClose');
 
     basicPanel = createBasicPanel();
-    itemPanels.gun = createItemPanel('gun', PANEL_CONFIGS.gun);
-    itemPanels.armor = createItemPanel('armor', PANEL_CONFIGS.armor);
-    itemPanels.attach = createItemPanel('attach', PANEL_CONFIGS.attach);
+    createItemPanels();
 
     bindEvents();
     switchTab('basic');
   });
+
+  function createItemPanels() {
+    itemPanels = {};
+    itemPanels.gun = createItemPanel('gun', PANEL_CONFIGS.gun);
+    itemPanels.armor = createItemPanel('armor', PANEL_CONFIGS.armor);
+    itemPanels.attach = createItemPanel('attach', PANEL_CONFIGS.attach);
+  }
 
   function bindEvents() {
     els.openBtn.addEventListener('click', openFile);
@@ -309,6 +381,9 @@
     els.saveBtn.addEventListener('click', saveFile);
     els.downloadBtn.addEventListener('click', downloadCopy);
     els.jsonBtn.addEventListener('click', showJson);
+    els.versionSelect.addEventListener('change', function () {
+      setVersion(els.versionSelect.value, true);
+    });
 
     els.tabs.addEventListener('click', function (e) {
       var btn = e.target.closest('.tab');
@@ -383,6 +458,8 @@
     state.fileHandle = handle || null;
     state.dirty = false;
     state.classMap = buildClassMap(parsed);
+    state.classKey = null;
+    setVersion(detectVersion(parsed, state.classMap), false);
 
     els.empty.hidden = true;
     els.workspace.hidden = false;
@@ -394,10 +471,12 @@
 
     if (state.classMap.length) {
       selectClass(state.classMap[0].key);
+      var warning = compatibilityMessage();
       setStatus('已加载 ' + state.fileName + '（' +
         (parsed.kind === 'amf3' ? '.sfh2' : '.sol') + ' / ' +
         (parsed.encoding === AmfSol.AMF3 ? 'AMF3' : 'AMF0') + '，' +
-        state.classMap.length + ' 个兵种）', 'ok');
+        state.classMap.length + ' 个兵种）' + (warning ? '；' + warning : ''),
+      warning ? 'warn' : 'ok');
     } else {
       state.classKey = null;
       basicPanel.load(null);
@@ -421,6 +500,85 @@
     return map;
   }
 
+  function setVersion(version, manual) {
+    if (!VERSION_DATA[version]) return;
+    state.version = version;
+    els.versionSelect.value = version;
+    PANEL_CONFIGS.attach.fields = version === 'remaster'
+      ? ATTACH_FIELDS_REMASTER : ATTACH_FIELDS_LEGACY;
+    TAB_NOTES.attach = version === 'remaster'
+      ? '重制版配件使用 modValue1～4；modValue4 是负面效果减小倍率。'
+      : '原版 / 西部配件使用 modValue1～3；modValue3 是负面效果减小倍率。';
+    createItemPanels();
+    reloadCurrentClassView();
+    var activeTab = els.tabs.querySelector('.tab.active');
+    if (activeTab) switchTab(activeTab.dataset.tab);
+
+    if (manual) {
+      if (state.parsed) renderFileInfo();
+      var warning = compatibilityMessage();
+      setStatus('已切换到' + VERSION_DATA[version].label +
+        '；现有物品未改写。' + (warning ? ' ' + warning + '。' : ''),
+      warning ? 'warn' : '');
+    }
+  }
+
+  function eachSavedItem(parsed, classMap, fn) {
+    var inventories = [['gun', 'gunInv'], ['armor', 'armorInv'], ['attach', 'attachInv']];
+    classMap.forEach(function (entry) {
+      var obj = unwrap(parsed.entries.get(entry.key));
+      if (!obj) return;
+      inventories.forEach(function (pair) {
+        var list = unwrap(obj[pair[1]]);
+        if (!Array.isArray(list)) return;
+        list.forEach(function (rawItem) {
+          var item = unwrap(rawItem);
+          if (item && typeof item === 'object') fn(pair[0], item);
+        });
+      });
+    });
+  }
+
+  function detectVersion(parsed, classMap) {
+    var remaster = false;
+    eachSavedItem(parsed, classMap, function (kind, item) {
+      if (remaster) return;
+      var id = item.id == null ? '' : String(item.id);
+      if (kind === 'gun' && REMASTER_GUN_IDS.indexOf(id) >= 0) remaster = true;
+      if (kind === 'armor' && REMASTER_ARMOR_IDS.indexOf(id) >= 0) remaster = true;
+      if (kind === 'attach') {
+        if (Object.prototype.hasOwnProperty.call(item, 'modValue4')) remaster = true;
+        if (VERSION_DATA.legacy.attachIds.indexOf(id) < 0 &&
+            VERSION_DATA.remaster.attachIds.indexOf(id) >= 0) remaster = true;
+      }
+    });
+    return remaster ? 'remaster' : 'legacy';
+  }
+
+  function compatibilityMessage() {
+    if (!state.parsed) return '';
+    var data = versionData();
+    var badIds = 0;
+    var missingValue4 = 0;
+    var unexpectedValue4 = 0;
+    eachSavedItem(state.parsed, state.classMap, function (kind, item) {
+      var id = item.id == null ? '' : String(item.id);
+      var validIds = kind === 'gun' ? data.guns
+        : (kind === 'armor' ? data.armors : data.attachIds);
+      if (validIds.indexOf(id) < 0) badIds++;
+      if (kind === 'attach') {
+        var hasValue4 = Object.prototype.hasOwnProperty.call(item, 'modValue4');
+        if (state.version === 'remaster' && !hasValue4) missingValue4++;
+        if (state.version === 'legacy' && hasValue4) unexpectedValue4++;
+      }
+    });
+    var parts = [];
+    if (badIds) parts.push(badIds + ' 个物品 ID 当前版本不可用');
+    if (missingValue4) parts.push(missingValue4 + ' 个配件缺少 modValue4');
+    if (unexpectedValue4) parts.push(unexpectedValue4 + ' 个配件带有重制版 modValue4');
+    return parts.length ? parts.join('，') + '，均已原样保留' : '';
+  }
+
   function renderFileInfo() {
     var p = state.parsed;
     var rows = [
@@ -428,6 +586,7 @@
       ['格式', p.kind === 'amf3' ? '裸 AMF3（.sfh2）' : 'Flash SharedObject（.sol）'],
       ['SOL 名', p.kind === 'amf3' ? '(无)' : (p.name || '(空)')],
       ['编码', p.encoding === AmfSol.AMF3 ? 'AMF3' : 'AMF0'],
+      ['游戏版本', VERSION_DATA[state.version].label],
       ['大小', p.bytes.length + ' 字节'],
       ['兵种', state.classMap.length + ' 个']
     ];
@@ -664,7 +823,8 @@
           editable: true,
           placeholder: '基础名',
           getOptions: function () {
-            return ATTACH_BASES.map(function (b) { return { value: b, color: COLORS.attach }; });
+            return Object.keys(versionData().attachSuffixes)
+              .map(function (b) { return { value: b, color: COLORS.attach }; });
           },
           onChange: function () { onBaseChange(); }
         });
@@ -1147,20 +1307,20 @@
   }
 
   function gunOptions() {
-    return GUN_IDS_SORTED.map(function (g) {
+    return versionData().gunsSorted.map(function (g) {
       return { value: g, color: gunColor(g) };
     });
   }
 
   function armorOptions() {
-    return ARMOR_IDS.map(function (a) {
+    return versionData().armors.map(function (a) {
       return { value: a, color: COLORS.armor };
     });
   }
 
   function attachSuffixes(base) {
-    var list = ATTACH_SUFFIX_EXCEPT[base];
-    return list ? list.slice() : [1, 2, 3, 4, 5, 6, 7, 8, 9];
+    var list = versionData().attachSuffixes[base];
+    return list ? list.slice() : [];
   }
 
   // ---------------------------------------------------------------- 编辑辅助
@@ -1171,7 +1331,7 @@
       item.type = cfg.defaults.type;
     }
     cfg.fields.forEach(function (f) {
-      var v = cfg.defaults[f.key];
+      var v = (cfg.attach && f.key === 'modValue4') ? 1.0 : cfg.defaults[f.key];
       if (f.kind === 'int' || f.kind === 'rarity') {
         item[f.key] = defaultInt(Number(v));
       } else if (f.kind === 'num') {
