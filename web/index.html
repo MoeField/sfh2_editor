@@ -95,9 +95,9 @@
 
   <div class="card">
     <div class="drop" id="drop">
-      <div><strong>点击选择</strong> 或把 <code>.sol</code> 存档拖到这里</div>
-      <div class="muted" style="margin-top:6px">支持 AMF3 / AMF0 编码的 Flash SharedObject</div>
-      <input type="file" id="file" accept=".sol,application/octet-stream">
+      <div><strong>点击选择</strong> 或把 <code>.sol</code> / <code>.sfh2</code> 存档拖到这里</div>
+      <div class="muted" style="margin-top:6px">支持 Flash SharedObject（.sol）与裸 AMF3（.sfh2）</div>
+      <input type="file" id="file" accept=".sol,.sfh2,application/octet-stream">
     </div>
     <div class="btnrow">
       <button id="rawBtn" disabled>导出原始字节</button>
@@ -121,6 +121,7 @@
     当前步骤只验证编解码：不修改任何数值。“重新编码并导出”会先把解析结果重新编码，
     再回读比对结构，一致才允许下载；若你的存档里出现暂不支持的类型（如 Vector、
     externalizable 对象），页面会明确报错而不会生成文件。
+    目前支持 .sol（用“导出原始字节”可零改动写回）和 .sfh2（裸 AMF3 对象）。
   </div>
 </div>
 

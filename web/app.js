@@ -80,7 +80,7 @@
       try {
         var bytes = new Uint8Array(reader.result);
         state.bytes = bytes;
-        state.parsed = AmfSol.parseSol(bytes);
+        state.parsed = AmfSol.parseAuto(bytes);
         render();
       } catch (err) {
         state.bytes = new Uint8Array(reader.result);
@@ -103,7 +103,8 @@
     var keys = Array.from(p.entries.keys());
     var rows = [
       ['文件', state.fileName],
-      ['SOL 名', p.name || '(空)'],
+      ['格式', p.kind === 'amf3' ? '裸 AMF3（.sfh2）' : 'Flash SharedObject（.sol）'],
+      ['SOL 名', p.kind === 'amf3' ? '(无 SOL 头)' : (p.name || '(空)')],
       ['编码', p.encoding === AmfSol.AMF3 ? 'AMF3' : 'AMF0'],
       ['大小', p.bytes.length + ' 字节'],
       ['顶层键', keys.length + ' 个' + (keys.length ? '：' + keys.join(', ') : '')],
@@ -113,7 +114,7 @@
         '</span><span class="v">' + escapeHtml(String(r[1])) + '</span></div>';
     }).join('');
 
-    var text = preview(toPlainMap(p.entries));
+    var text = preview(p.kind === 'amf3' ? p.root : toPlainMap(p.entries));
     var limit = 1200000;
     if (text.length > limit) {
       text = text.slice(0, limit) + '\n…（预览过长，已截断）';
@@ -124,10 +125,11 @@
     els.encodeBtn.disabled = false;
 
     var warn = '';
-    if (!p.lengthOk) {
+    if (p.kind === 'sol' && !p.lengthOk) {
       warn = '（注意：头部长度字段与文件实际大小不一致）';
     }
-    setStatus('解析成功：' + (p.encoding === AmfSol.AMF3 ? 'AMF3' : 'AMF0') +
+    setStatus('解析成功：' + (p.kind === 'amf3' ? '.sfh2' : '.sol') + ' / ' +
+      (p.encoding === AmfSol.AMF3 ? 'AMF3' : 'AMF0') +
       '，' + keys.length + ' 个顶层键' + warn, 'ok');
   }
 
@@ -141,8 +143,8 @@
     var p = state.parsed;
     if (!p) return;
     try {
-      var out = AmfSol.buildSol(p);
-      var again = AmfSol.parseSol(out);
+      var out = AmfSol.buildFile(p);
+      var again = AmfSol.parseAuto(out);
       var same = deepEqual(
         Array.from(p.entries.entries()),
         Array.from(again.entries.entries())
@@ -152,7 +154,9 @@
         return;
       }
       var byteSame = bytesEqual(out, p.bytes);
-      var name = state.fileName.replace(/\.sol$/i, '') + '_reencoded.sol';
+      var ext = /\.(sol|sfh2)$/i.exec(state.fileName);
+      var name = state.fileName.replace(/\.(sol|sfh2)$/i, '') + '_reencoded' +
+        (ext ? ext[0] : '.sol');
       download(out, name);
       setStatus(
         '重新编码成功并已通过回读校验：结构一致，' + p.bytes.length + ' → ' +

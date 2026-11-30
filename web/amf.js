@@ -667,6 +667,7 @@
     }
 
     return {
+      kind: 'sol',
       bytes: bytes,
       version: version,
       signature: signature,
@@ -678,6 +679,41 @@
       headerEnd: headerEnd,
       entries: entries,
     };
+  }
+
+  // .sfh2：没有 SOL 头，整个文件就是一个 AMF3 对象
+  function parseAmf3File(input) {
+    var bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
+    var r = new Reader(bytes);
+    var ctx = { strings: [], objects: [], traits: [] };
+    var root = readAmf3Value(r, ctx);
+    if (!r.eof()) {
+      throw new AmfError('AMF3 数据后还有多余字节（' + (bytes.length - r.pos) + '）');
+    }
+    if (!root || typeof root !== 'object' || Array.isArray(root)) {
+      throw new AmfError('.sfh2 的根节点不是对象');
+    }
+    var entries = new Map();
+    Object.keys(root).forEach(function (k) {
+      entries.set(k, root[k]);
+    });
+    return {
+      kind: 'amf3',
+      bytes: bytes,
+      encoding: AMF3,
+      name: '',
+      entries: entries,
+      root: root,
+    };
+  }
+
+  function parseAuto(input) {
+    var bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
+    if (bytes.length >= 10 && bytes[0] === 0x00 && bytes[1] === 0xbf &&
+        bytes[6] === 0x54 && bytes[7] === 0x43 && bytes[8] === 0x53 && bytes[9] === 0x4f) {
+      return parseSol(bytes);
+    }
+    return parseAmf3File(bytes);
   }
 
   function buildSol(parsed) {
@@ -708,6 +744,19 @@
     return out;
   }
 
+  function buildFile(parsed) {
+    if (parsed.kind === 'amf3') {
+      // 把 entries 的当前值同步回根对象（未来做编辑时也能生效）
+      parsed.entries.forEach(function (v, k) {
+        parsed.root[k] = v;
+      });
+      var w = new Writer();
+      writeAmf3Value(w, parsed.root, { objects: new Map() });
+      return w.finish();
+    }
+    return buildSol(parsed);
+  }
+
   return {
     AMF0: AMF0,
     AMF3: AMF3,
@@ -719,6 +768,9 @@
     ECMA: ECMA,
     TYPED: TYPED,
     parseSol: parseSol,
+    parseAmf3File: parseAmf3File,
+    parseAuto: parseAuto,
     buildSol: buildSol,
+    buildFile: buildFile,
   };
 });
