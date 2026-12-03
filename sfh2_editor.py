@@ -15,13 +15,22 @@ from tkinter import ttk, filedialog, messagebox
 import pyamf
 import pyamf.sol
 
-# Flash 存档根目录：用当前用户的 APPDATA 定位，不写死用户名
+# Flash / Ruffle 存档根目录：定位到当前用户，不写死用户名。
 FLASH_SO_ROOT = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'),
                              'Macromedia', 'Flash Player', '#SharedObjects')
+RUFFLE_MAC_SO_ROOT = os.path.expanduser(
+    '~/Library/Containers/rs.ruffle.ruffle/Data/Library/Application Support/'
+    'ruffle/SharedObjects/localhost')
 
 
 def default_sol_dir():
-    """打开存档的默认目录：定位到第一个直接包含 .sol 文件的子目录"""
+    """打开存档的默认目录，优先定位到直接包含 .sol 文件的目录。"""
+    if sys.platform == 'darwin':
+        if os.path.isdir(RUFFLE_MAC_SO_ROOT):
+            for current, _dirs, files in os.walk(RUFFLE_MAC_SO_ROOT):
+                if any(f.lower().endswith('.sol') for f in files):
+                    return current
+        return RUFFLE_MAC_SO_ROOT
     if os.path.isdir(FLASH_SO_ROOT):
         for entry in os.listdir(FLASH_SO_ROOT):
             p = os.path.join(FLASH_SO_ROOT, entry)
@@ -32,6 +41,22 @@ def default_sol_dir():
                 if os.path.isdir(q) and any(f.lower().endswith('.sol') for f in os.listdir(q)):
                     return q
     return FLASH_SO_ROOT
+
+
+def file_error_message(action, path, error):
+    """为读写权限错误补充可执行的系统授权提示。"""
+    message = '%s：%s' % (action, error)
+    if not isinstance(error, PermissionError) and getattr(error, 'errno', None) not in (1, 13):
+        return message
+    message += '\n\n请检查存档及所在文件夹是否允许当前用户读写，并先关闭 Ruffle。'
+    if sys.platform == 'darwin':
+        message += ('\n\nmacOS 若提示 Operation not permitted，请在'
+                    '“系统设置 → 隐私与安全性 → 完全磁盘访问权限”中授权'
+                    ' Terminal / iTerm，然后重启终端。')
+        if os.path.abspath(path).startswith(RUFFLE_MAC_SO_ROOT + os.sep):
+            message += ('\n\n若只是当前用户缺少文件权限，可在终端执行：\n'
+                        'chmod -R u+rwX "%s"' % RUFFLE_MAC_SO_ROOT)
+    return message
 
 
 # 配置文件：记住上次打开的存档路径
@@ -60,55 +85,50 @@ def save_config(cfg):
 
 # ---------------------------------------------------------------- 已知数据
 
-# 附魔词条（来自 一些说明.txt，强度由游戏内置计算）
-# 负面词条（棕色）：各 More 词条的 Less 对应 + jam（卡壳），按用户测试补充
+# 30 个真实词条；未知词条在原物品中保留并单独显示。
 EFFECTS = [
     'acidChance', 'fireChance', 'iceChance', 'zapChance', 'explosive',
     'acidChance2', 'fireChance2', 'iceChance2', 'zapChance2',
     'accuracyMore', 'rangeMore', 'speedMore', 'clipMore', 'recoilMore',
     'critChance', 'critDmg', 'consumeLess', 'fleshMore', 'armorMore', 'damageMore',
     'accuracyLess', 'rangeLess', 'speedLess', 'clipLess', 'recoilLess',
-    'armorLess', 'jam' #,'fleshLess', 'damageLess' #不确定，先注释掉
+    'consumeMore', 'fleshLess', 'armorLess', 'damageLess', 'jam'
 ]
 
-# 枪械 id 建议列表（真实游戏内部 id，来自存档与「一些说明.txt」；可自由输入）
-# Wand=魔杖、Hammer=狼牙棒、Saber=反射光束 属于特殊武器（黄色）
-GUN_IDS = [
-    'Wand', 'Hammer', 'Saber',
-    'ACR', 'AK 12', 'AKS', 'AMT', 'Barrett', 'Bizon', 'Carbonite Gun', 'Cerberus',
-    'Commando', 'DSR1', 'Dragunov', 'FMG9', 'Famas', 'First Blood', 'Five Seven',
-    'Flamethrower', 'G11', 'G36', 'Garbage', 'Gauss Rifle', 'Glock 18',
-    'Intervention', 'Jackhammer', 'Judgement', 'Katana', 'Kriss Kard', 'L118A',
-    'LSW', 'M32', 'M60', 'MK 48', 'MP9', 'No Name', 'PKP', 'PP2000', 'Prod',
-    'R870', 'RCP 90', 'Raffica', 'Raging Judge', 'SPAS 12', 'Scar', 'Sheep',
-    'Stinger', 'Taurus 44', 'The Patriot', 'Thor', 'Thumper', 'Type 95', 'UMP',
-    'USP', 'XM 25', 'f1216', 'f500',
+# 枪械、护甲与配件规则来自三版 v1.8 SWF 的反编译注册表。
+BASE_GUN_IDS = [
+    'Wand', 'Saber', 'Hammer', 'Sheep', 'Garbage',
+    'M4A4', 'Type 95', 'Famas', 'XM8', 'Scar', 'AK 12', 'ARX 160', 'F2000',
+    'AKS', 'UMP', 'G36', 'Bizon', 'RCP 90', 'PDW', 'The Patriot', 'ACR',
+    'Thor', 'MP412', 'f357', 'Taurus 44', 'Raging Bull', 'Raging Judge', 'No Name', 'f500',
+    'G11', 'G3', 'MK 14', 'Dragunov', 'Barrett', 'DSR1', 'L118A', 'Intervention',
+    'Jackhammer', 'USAS 12', 'f1216', 'KSG', 'Neostead', 'R870', 'SPAS 12', 'Judgement',
+    'MK 48', 'PKP', 'M60', 'IAR', 'LSW', 'AUG', 'Minigun', 'Cerberus',
+    'RPG', 'Stinger', 'Javelin', 'Commando',
+    'XM 25', 'EX 41', 'M32', 'Thumper',
+    'Flamethrower', 'Cobra', 'Carbonite Gun', 'Gauss Rifle',
+    'USP', 'Beretta Px4', 'M1911', 'P99', 'Five Seven', 'AMT', 'Kriss Kard',
+    'Desert Eagle', 'Raffica', 'Glock 18', 'FMG9', 'MP9', 'PP2000',
+    'Katana', 'Prod', 'Knife', 'First Blood', 'Wrench',
 ]
-ARMOR_IDS = ['Aerogel', 'Blast', 'Kevlar', 'Magnetic', 'Military', 'Oobleck',
-             'Static', 'Superalloy', 'Titanium']
-# 配件 id = 基础名 + 后缀数字；B 是配件名的一部分（如 AcidB8 的基础名是 AcidB）。
-# 后缀数字表示适用枪械类型（1突击步枪 2冲锋枪 3双左轮 4狙击枪 5霰弹枪
-# 6机枪 7火箭筒 8榴弹发射器 9喷射器）。
-# 各配件的合法后缀来自 fandom wiki 附件表「Available for」列；
-# B 变体为单枪械类型强化版（AcidB/FireB/IceB/ZapB=8 榴弹发射器版，
-# HPB/FMJB=7 火箭筒版）；未列出的自定义基础名默认允许 1~9。
-ATTACH_BASES = [
-    'Fire', 'FireB', 'Ice', 'IceB', 'Acid', 'AcidB',
-    'Zap', 'ZapB', 'HP', 'HPB', 'FMJ', 'FMJB',
-    'Loudener', 'Consume', 'Flux', 'Heartbeat', 'Mag',
-    'Grip', 'HAMR', 'Inject', 'Laser Sight', 'ACOG',
-    'Red Dot', 'Silencer', 'Thermal', 'Long Barrel',
-    'Locater', 'Hair Trigger', 'Plate',
+REMASTER_GUN_IDS = [
+    'PM9', 'Skorpion', 'sMP412', 'sNo Name', 'sRaging Bull', 'sRaging Judge',
+    'sTaurus 44', 'sThor', 'sf357', 'sf500', 'UZI', 'Vector', 'dDesert Eagle',
+    'AWM', 'Extreme Gun', 'M4EX', 'MP5K', 'SKS',
 ]
-
-ATTACH_SUFFIX_EXCEPT = {
-    'Fire': [2, 5, 8],               # 燃烧弹：冲锋枪、霰弹枪、榴弹发射器
+BASE_ARMOR_IDS = ['Aerogel', 'Blast', 'Kevlar', 'Magnetic', 'Military', 'Oobleck',
+                  'Static', 'Superalloy', 'Titanium']
+REMASTER_ARMOR_IDS = ['Heavy Ammo', 'Heavy Armor', 'Heavy Explode', 'Heavy HP',
+                      'Heavy Power', 'Heavy R1', 'Heavy R2']
+# 完整配件 ID = 基础名 + 后缀；未列出的基础名没有已知合法后缀。
+BASE_ATTACH_SUFFIXES = {
+    'Fire': [2, 5],
     'FireB': [8],                    # 燃烧弹（榴弹发射器版）
-    'Ice': [2, 3, 8],                # 液氮弹：冲锋枪、双左轮、榴弹发射器
+    'Ice': [2, 3],
     'IceB': [8],                     # 液氮弹（榴弹发射器版）
-    'Acid': [2, 8],                  # 腐蚀弹：冲锋枪、榴弹发射器
+    'Acid': [2],
     'AcidB': [8],                    # 腐蚀弹（榴弹发射器版）
-    'Zap': [2, 3, 8],                # 电磁弹：冲锋枪、双左轮、榴弹发射器
+    'Zap': [2, 3],
     'ZapB': [8],                     # 电磁弹（榴弹发射器版）
     'HP': [1, 3, 4, 6],              # 空尖弹：突击步枪、双左轮、狙击枪、机枪
     'HPB': [7],                      # 空尖弹（火箭筒版=反人员）
@@ -130,8 +150,15 @@ ATTACH_SUFFIX_EXCEPT = {
     'Long Barrel': [5],              # 长枪管：霰弹枪
     'Locater': [7],                  # 目标定位器：火箭筒
     'Hair Trigger': [3, 5],          # 扳机：双左轮、霰弹枪
-    'Plate': [9],                    # 偏转板：喷射器
+    'Plate': [9], 'Scope': [10],
 }
+REMASTER_ATTACH_SUFFIXES = dict(BASE_ATTACH_SUFFIXES)
+REMASTER_ATTACH_SUFFIXES.update({
+    'ACOG': [1, 4], 'Acid': [2, 5], 'AcidB': [7, 8], 'FireB': [7, 8],
+    'IceB': [7, 8], 'ZapB': [7, 8], 'FMJB': [7, 8], 'HPB': [7, 8],
+    'Long Barrel': [1, 2, 5], 'Silencer': [1, 2, 3],
+    'Flashlight': [1, 2], 'Holographic': [1, 6],
+})
 
 
 def _attach_base_of(aid):
@@ -140,9 +167,9 @@ def _attach_base_of(aid):
     return aid[:m.start()] if m else aid
 
 
-def _attach_suffixes(base):
-    """某基础名允许的后缀（枪械类型）；未列出的基础名默认允许 1~9"""
-    return list(ATTACH_SUFFIX_EXCEPT.get(base, range(1, 10)))
+def _attach_suffixes(base, rules):
+    """按当前版本返回某基础名的合法后缀；未知基础名不提供后缀。"""
+    return list(rules.get(base, ()))
 
 
 # 兵种中文名（classSaves1~5 依次对应）
@@ -162,14 +189,17 @@ C_PURPLE = '#7b1fa2'
 RARITY_VALUES = ['-2', '-1', '0', '1', '2', '3']
 RARITY_COLORS = [C_BROWN, C_PRIMARY, None, C_CYAN, C_PURPLE, C_GOLD]
 
-# 副武器（手枪 + 近战）与特殊武器的真实内部 id
-SECONDARY_GUNS = {'USP', 'Kriss Kard', 'Raffica', 'Glock 18', 'PP2000', 'FMG9',
-                  'MP9', 'Five Seven', 'First Blood', 'Katana'}
-# 特殊武器（黄色）：Wand=魔杖、Hammer=狼牙棒、Saber=反射光束(Reflection Beam)、
-# Sheep=绵羊炮、Garbage=便便发射器(Dooty Launcher)
-SPECIAL_GUNS = {'Wand', 'Hammer', 'Saber', 'Sheep', 'Garbage'}
+SECONDARY_GUNS = {
+    'USP', 'Beretta Px4', 'M1911', 'P99', 'Five Seven', 'AMT', 'Kriss Kard',
+    'Desert Eagle', 'Raffica', 'Glock 18', 'FMG9', 'MP9', 'PP2000',
+    'Katana', 'Prod', 'Knife', 'First Blood', 'Wrench',
+    'PM9', 'Skorpion', 'sMP412', 'sNo Name', 'sRaging Bull', 'sRaging Judge',
+    'sTaurus 44', 'sThor', 'sf357', 'sf500',
+}
+SPECIAL_GUNS = {'Wand', 'Saber', 'Hammer', 'Sheep', 'Garbage',
+                'AWM', 'Extreme Gun', 'M4EX', 'MP5K', 'SKS'}
 
-# 下拉按类别排序：特殊武器(0) → 主武器(1) → 副武器(2)，同类别保持原顺序
+
 def _gun_cat_order(g):
     if g in SPECIAL_GUNS:
         return 0
@@ -178,13 +208,36 @@ def _gun_cat_order(g):
     return 1
 
 
-GUN_IDS = sorted(GUN_IDS, key=_gun_cat_order)
+def _sorted_gun_ids(ids):
+    return sorted(ids, key=_gun_cat_order)
 
 
-def gun_id_colors():
+def _make_attach_ids(rules):
+    return [base + str(suffix) for base, suffixes in rules.items() for suffix in suffixes]
+
+
+VERSION_DATA = {
+    'legacy': {
+        'label': '原版 / 西部苦力怕版',
+        'guns': _sorted_gun_ids(BASE_GUN_IDS),
+        'armors': BASE_ARMOR_IDS,
+        'attach_suffixes': BASE_ATTACH_SUFFIXES,
+        'attach_ids': _make_attach_ids(BASE_ATTACH_SUFFIXES),
+    },
+    'remaster': {
+        'label': '汉化重制版',
+        'guns': _sorted_gun_ids(BASE_GUN_IDS + REMASTER_GUN_IDS),
+        'armors': BASE_ARMOR_IDS + REMASTER_ARMOR_IDS,
+        'attach_suffixes': REMASTER_ATTACH_SUFFIXES,
+        'attach_ids': _make_attach_ids(REMASTER_ATTACH_SUFFIXES),
+    },
+}
+
+
+def gun_id_colors(gun_ids):
     """枪械 id 下拉的逐项配色（主武器红/副武器蓝/特殊武器黄）"""
     return [C_GOLD if g in SPECIAL_GUNS else
-            C_SECONDARY if g in SECONDARY_GUNS else C_PRIMARY for g in GUN_IDS]
+            C_SECONDARY if g in SECONDARY_GUNS else C_PRIMARY for g in gun_ids]
 
 # 词条配色（按「一些说明.txt」分类）：
 #   红 = 显示前缀词条（acidChance/fireChance/iceChance/zapChance/explosive）
@@ -198,7 +251,7 @@ _EFFECT_BLUE = {'acidChance2', 'fireChance2', 'iceChance2', 'zapChance2'}
 _EFFECT_PURPLE = {'consumeLess'}
 _EFFECT_GOLD = {'fleshMore', 'armorMore', 'damageMore'}
 _EFFECT_BROWN = {'accuracyLess', 'rangeLess', 'speedLess', 'clipLess', 'recoilLess',
-                 'fleshLess', 'armorLess', 'damageLess', 'jam'}
+                 'consumeMore', 'fleshLess', 'armorLess', 'damageLess', 'jam'}
 _EFFECT_BLACK = {'accuracyMore', 'rangeMore', 'speedMore', 'clipMore', 'recoilMore',
                  'critChance', 'critDmg'}
 EFFECT_COLORS = [
@@ -251,6 +304,68 @@ def class_key_map(data):
         elif i == CLASS_NUM and 'claes5' in data:
             keys.append((i, 'claes5'))
     return keys
+
+
+def each_saved_item(data):
+    """遍历所有兵种物品，供版本识别和兼容性检查使用。"""
+    for _num, key in class_key_map(data):
+        obj = data.get(key)
+        if not isinstance(obj, dict):
+            continue
+        for kind, inv_key in (('gun', 'gunInv'), ('armor', 'armorInv'),
+                              ('attach', 'attachInv')):
+            items = obj.get(inv_key)
+            if not isinstance(items, list):
+                continue
+            for item in items:
+                if isinstance(item, dict):
+                    yield kind, item
+
+
+def detect_version(data):
+    """根据重制版专属 ID 或配件 modValue4 自动识别版本。"""
+    legacy_attach_ids = VERSION_DATA['legacy']['attach_ids']
+    remaster_attach_ids = VERSION_DATA['remaster']['attach_ids']
+    for kind, item in each_saved_item(data):
+        item_id = str(item.get('id', ''))
+        if kind == 'gun' and item_id in REMASTER_GUN_IDS:
+            return 'remaster'
+        if kind == 'armor' and item_id in REMASTER_ARMOR_IDS:
+            return 'remaster'
+        if kind == 'attach':
+            if 'modValue4' in item:
+                return 'remaster'
+            if item_id not in legacy_attach_ids and item_id in remaster_attach_ids:
+                return 'remaster'
+    return 'legacy'
+
+
+def compatibility_message(data, version):
+    """汇总当前版本不可用或跨版本的现有物品；检查不会修改数据。"""
+    if not data:
+        return ''
+    version_data = VERSION_DATA[version]
+    bad_ids = missing_value4 = unexpected_value4 = 0
+    for kind, item in each_saved_item(data):
+        item_id = str(item.get('id', ''))
+        valid_ids = version_data['guns' if kind == 'gun' else
+                                 'armors' if kind == 'armor' else 'attach_ids']
+        if item_id not in valid_ids:
+            bad_ids += 1
+        if kind == 'attach':
+            has_value4 = 'modValue4' in item
+            if version == 'remaster' and not has_value4:
+                missing_value4 += 1
+            elif version == 'legacy' and has_value4:
+                unexpected_value4 += 1
+    parts = []
+    if bad_ids:
+        parts.append('%d 个物品 ID 当前版本不可用' % bad_ids)
+    if missing_value4:
+        parts.append('%d 个配件缺少 modValue4' % missing_value4)
+    if unexpected_value4:
+        parts.append('%d 个配件带有重制版 modValue4' % unexpected_value4)
+    return '，'.join(parts) + '，均已原样保留' if parts else ''
 
 
 # ---------------------------------------------------------------- 数值解析
@@ -312,7 +427,7 @@ class ItemPanel(ttk.Frame):
     """某个兵种下的物品列表编辑器（gunInv / armorInv / attachInv）"""
 
     def __init__(self, master, fields, sugg_ids, defaults, sugg_colors=None,
-                 max_items=None, attach_filter=False):
+                 max_items=None, attach_filter=False, attach_rules=None):
         super().__init__(master)
         self.fields = fields          # [(key, 中文名, kind)]  kind: int/num/rarity/text
         self.sugg_ids = sugg_ids
@@ -320,6 +435,7 @@ class ItemPanel(ttk.Frame):
         self.defaults = defaults      # 新建物品的模板字典
         self.max_items = max_items    # 条目上限（None 表示不限制）
         self.attach_filter = attach_filter  # 配件：按「适用枪械类型」过滤 id 下拉（UI 专用，不写入存档）
+        self.attach_rules = attach_rules or {}
         self.inv = None               # 当前兵种的物品列表
         self.cur = None               # 当前选中的物品字典
         self._eff_none = False        # 当前物品的 effects 原值是否为 None
@@ -399,8 +515,8 @@ class ItemPanel(ttk.Frame):
                 id_frame.grid(row=r, column=1, sticky='ew', padx=2, pady=2)
                 id_frame.columnconfigure(0, weight=1)
                 self.base_combo = ColoredCombobox(
-                    id_frame, values=ATTACH_BASES,
-                    colors=[C_ATTACH] * len(ATTACH_BASES),
+                    id_frame, values=self.sugg_ids,
+                    colors=[C_ATTACH] * len(self.sugg_ids),
                     textvariable=self.base_var, width=14)
                 self.base_combo.grid(row=0, column=0, sticky='ew')
                 self.suffix_combo = ttk.Combobox(id_frame, textvariable=self.suffix_var,
@@ -537,9 +653,12 @@ class ItemPanel(ttk.Frame):
         self._eff_render(self.cur.get('effects') or [])
 
     # ---------- 配件基础名 + 后缀（UI 专用，不写入存档） ----------
-    def _update_suffix_options(self, base):
-        """按基础名更新后缀下拉可选项（Heartbeat 特例排除 3、9，其余默认 1~9）"""
-        self.suffix_combo['values'] = [str(s) for s in _attach_suffixes(base)]
+    def _update_suffix_options(self, base, current=''):
+        """按当前版本更新后缀选项，并保留存档里已有的非法后缀。"""
+        values = [str(s) for s in _attach_suffixes(base, self.attach_rules)]
+        if current and current not in values:
+            values.append(current)
+        self.suffix_combo['values'] = values
 
     def _compose_id(self):
         """把 基础名+后缀 拼成完整 id 写回表单；任一部分为空则 id 置空"""
@@ -555,8 +674,13 @@ class ItemPanel(ttk.Frame):
         if not b:
             return
         cur = self.suffix_var.get().strip()
-        valid = [str(s) for s in _attach_suffixes(b)]
-        if cur not in valid:
+        valid = [str(s) for s in _attach_suffixes(b, self.attach_rules)]
+        if not valid:
+            self._loading = True
+            self.suffix_var.set('')
+            self._loading = False
+            self.vars['id'].set(b)
+        elif cur not in valid:
             self.suffix_var.set(valid[0])  # 触发 _on_suffix_change 重组 id
         else:
             self._compose_id()
@@ -571,9 +695,10 @@ class ItemPanel(ttk.Frame):
         self._loading = True
         m = re.search(r'(\d+)\s*$', aid)
         base = _attach_base_of(aid)
+        suffix = m.group(1) if m else ''
         self.base_var.set(base)
-        self.suffix_var.set(m.group(1) if m else '')
-        self._update_suffix_options(base)
+        self.suffix_var.set(suffix)
+        self._update_suffix_options(base, suffix)
         self._loading = False
 
     def _sync_cur_row(self, *_args):
@@ -743,6 +868,7 @@ class EditorApp(tk.Tk):
         self.cur_key = None          # 当前编辑的 classSavesN 键名
         self.class_map = []          # [(兵种号, 键名)]
         self.dirty = False
+        self.version = 'legacy'
         self.cfg = load_config()
         self._loaded_mtime = None     # 当前存档加载时的修改时间
 
@@ -762,6 +888,13 @@ class EditorApp(tk.Tk):
         ttk.Button(bar, text='保存', command=self.save_file).pack(side='left', padx=4)
         ttk.Button(bar, text='刷新', command=self.refresh_file).pack(side='left')
         ttk.Button(bar, text='查看JSON', command=self.view_json).pack(side='left', padx=4)
+        ttk.Label(bar, text='游戏版本').pack(side='left', padx=(10, 2))
+        self.version_var = tk.StringVar(value=VERSION_DATA[self.version]['label'])
+        self.version_combo = ttk.Combobox(
+            bar, textvariable=self.version_var, state='readonly', width=20,
+            values=[data['label'] for data in VERSION_DATA.values()])
+        self.version_combo.pack(side='left')
+        self.version_combo.bind('<<ComboboxSelected>>', self._on_version_change)
         self.path_var = tk.StringVar()
         ttk.Label(bar, textvariable=self.path_var, foreground='gray').pack(side='left', padx=10)
 
@@ -792,37 +925,7 @@ class EditorApp(tk.Tk):
         self.basic = BasicPanel(self.nb)
         self.nb.add(self.basic, text='基础属性')
 
-        self.gun = ItemPanel(self.nb, [
-            ('id', '枪名', 'text'), ('rarity', '品质', 'rarity'), ('level', '等级', 'int'),
-            ('modDmg', '伤害（倍率）', 'num'), ('modRange', '射程（倍率）', 'num'),
-            ('modDelay', '开火间隔（倍率）', 'num'), ('modRecoil', '后坐力（倍率）', 'num'),
-            ('modCost', '价值（倍率）', 'num'),
-        ], GUN_IDS, {
-            'type': 'gun', 'id': 'Wand', 'rarity': 3, 'level': 1,
-            'modDmg': 32, 'modRange': 4, 'modDelay': 0.1, 'modRecoil': 0.1,
-            'modCost': 10, 'effects': [],
-        }, gun_id_colors(), max_items=18)
-        self.nb.add(self.gun, text='枪械')
-
-        self.armor = ItemPanel(self.nb, [
-            ('id', '护甲名', 'text'), ('rarity', '品质', 'rarity'), ('level', '等级', 'int'),
-            ('modArmor', '护甲值（倍率）', 'num'), ('modCost', '价值（倍率）', 'num'),
-        ], ARMOR_IDS, {
-            'type': 'armor', 'id': 'Kevlar', 'rarity': 0, 'level': 1,
-            'modArmor': 1.0, 'modCost': 1.0, 'effects': None,
-        }, [C_ARMOR] * len(ARMOR_IDS), max_items=6)
-        self.nb.add(self.armor, text='防弹衣')
-
-        self.attach = ItemPanel(self.nb, [
-            ('id', '配件名', 'text'), ('rarity', '品质', 'rarity'), ('level', '等级', 'int'),
-            ('modValue1', '增益1', 'num'), ('modValue2', '增益2', 'num'),
-            ('modValue3', '负面效果减小倍率', 'num'), ('modCost', '价值（倍率）', 'num'),
-        ], ATTACH_BASES, {
-            'type': 'attach', 'id': 'Zap2', 'rarity': 0, 'level': 1,
-            'modValue1': 1.0, 'modValue2': 1.0, 'modValue3': 1.0,
-            'modCost': 1.0, 'effects': None,
-        }, [C_ATTACH] * len(ATTACH_BASES), max_items=12, attach_filter=True)
-        self.nb.add(self.attach, text='配件')
+        self._build_item_panels()
 
         # 状态栏
         self.status_var = tk.StringVar()
@@ -831,6 +934,97 @@ class EditorApp(tk.Tk):
         # 备注栏内容随当前页签切换（初始显示第一个页签）
         self.nb.bind('<<NotebookTabChanged>>', self._on_tab_changed)
         self._on_tab_changed()
+
+    # ---------- 游戏版本与物品面板 ----------
+    def _build_item_panels(self):
+        """按当前版本重建物品面板；只改选项和新建模板，不改已有物品。"""
+        selected = self.nb.select()
+        selected_index = self.nb.index(selected) if selected else 0
+        for name in ('gun', 'armor', 'attach'):
+            panel = getattr(self, name, None)
+            if panel is not None:
+                self.nb.forget(panel)
+                panel.destroy()
+
+        data = VERSION_DATA[self.version]
+        self.gun = ItemPanel(self.nb, [
+            ('id', '枪名', 'text'), ('rarity', '品质', 'rarity'), ('level', '等级', 'int'),
+            ('modDmg', '伤害（倍率）', 'num'), ('modRange', '射程（倍率）', 'num'),
+            ('modDelay', '开火间隔（倍率）', 'num'), ('modRecoil', '后坐力（倍率）', 'num'),
+            ('modCost', '价值（倍率）', 'num'),
+        ], data['guns'], {
+            'type': 'gun', 'id': 'Wand', 'rarity': 3, 'level': 1,
+            'modDmg': 32, 'modRange': 4, 'modDelay': 0.1, 'modRecoil': 0.1,
+            'modCost': 10, 'effects': [],
+        }, gun_id_colors(data['guns']), max_items=18)
+        self.nb.add(self.gun, text='枪械')
+
+        self.armor = ItemPanel(self.nb, [
+            ('id', '护甲名', 'text'), ('rarity', '品质', 'rarity'), ('level', '等级', 'int'),
+            ('modArmor', '护甲值（倍率）', 'num'), ('modCost', '价值（倍率）', 'num'),
+        ], data['armors'], {
+            'type': 'armor', 'id': 'Kevlar', 'rarity': 0, 'level': 1,
+            'modArmor': 1.0, 'modCost': 1.0, 'effects': None,
+        }, [C_ARMOR] * len(data['armors']), max_items=6)
+        self.nb.add(self.armor, text='防弹衣')
+
+        remaster = self.version == 'remaster'
+        attach_fields = [
+            ('id', '配件名', 'text'), ('rarity', '品质', 'rarity'), ('level', '等级', 'int'),
+            ('modValue1', '增益1', 'num'), ('modValue2', '增益2', 'num'),
+            ('modValue3', '增益3' if remaster else '负面效果减小倍率', 'num'),
+        ]
+        if remaster:
+            attach_fields.append(('modValue4', '负面效果减小倍率', 'num'))
+        attach_fields.append(('modCost', '价值（倍率）', 'num'))
+        attach_defaults = {
+            'type': 'attach', 'id': 'Zap2', 'rarity': 0, 'level': 1,
+            'modValue1': 1.0, 'modValue2': 1.0, 'modValue3': 1.0,
+            'modCost': 1.0, 'effects': None,
+        }
+        if remaster:
+            attach_defaults['modValue4'] = 1.0
+        attach_bases = list(data['attach_suffixes'])
+        self.attach = ItemPanel(
+            self.nb, attach_fields, attach_bases, attach_defaults,
+            [C_ATTACH] * len(attach_bases), max_items=12, attach_filter=True,
+            attach_rules=data['attach_suffixes'])
+        self.nb.add(self.attach, text='配件')
+        self.nb.select(selected_index)
+
+    def _on_version_change(self, _event=None):
+        for version, data in VERSION_DATA.items():
+            if data['label'] == self.version_var.get():
+                self.set_version(version, manual=True)
+                break
+
+    def set_version(self, version, manual=False):
+        if version not in VERSION_DATA:
+            return
+        self.version = version
+        self.version_var.set(VERSION_DATA[version]['label'])
+        self.TAB_NOTES[3] = (
+            '重制版配件使用 modValue1～4；modValue4 是负面效果减小倍率。'
+            if version == 'remaster' else
+            '原版 / 西部配件使用 modValue1～3；modValue3 是负面效果减小倍率。'
+        )
+        self._build_item_panels()
+        self._reload_current_class_view()
+        self._on_tab_changed()
+        self._update_path_label()
+        if manual:
+            warning = compatibility_message(self.data, version)
+            message = '已切换到%s；现有物品未改写。' % VERSION_DATA[version]['label']
+            self.status_var.set(message + (' ' + warning + '。' if warning else ''))
+
+    def _update_path_label(self):
+        if not self.path:
+            self.path_var.set('')
+            return
+        self.path_var.set('%s  (SOL=%s, %s, %s)' % (
+            os.path.basename(self.path), self.name,
+            'AMF3' if self.enc == pyamf.AMF3 else 'AMF0',
+            VERSION_DATA[self.version]['label']))
 
     # ---------- 文件 ----------
     def open_file(self):
@@ -856,24 +1050,26 @@ class EditorApp(tk.Tk):
         try:
             self.data, self.name, self.enc = load_sol(path)
         except Exception as e:
-            messagebox.showerror('打开失败', '无法读取存档：%s' % e)
+            messagebox.showerror('打开失败', file_error_message('无法读取存档', path, e))
             return
         self.path = path
         self.dirty = False
+        self.cur_key = None
         self._loaded_mtime = self._file_mtime(path)
-        self.path_var.set('%s  (SOL=%s, %s)' % (os.path.basename(path), self.name,
-                                                'AMF3' if self.enc == pyamf.AMF3 else 'AMF0'))
         # 记住上次打开的存档，方便下次启动自动加载
         self.cfg['last_path'] = path
         save_config(self.cfg)
         self.class_map = class_key_map(self.data)
+        self.set_version(detect_version(self.data))
         self.class_list.delete(0, 'end')
         for num, key in self.class_map:
             self.class_list.insert('end', CLASS_NAMES[num - 1])
+        warning = compatibility_message(self.data, self.version)
         if self.class_map:
             self.class_list.selection_set(0)
             self._on_class_select(None)
-            self.status_var.set('已加载 %s，共 %d 个兵种' % (os.path.basename(path), len(self.class_map)))
+            message = '已加载 %s，共 %d 个兵种' % (os.path.basename(path), len(self.class_map))
+            self.status_var.set(message + ('；' + warning if warning else ''))
         else:
             self.cur_key = None
             self.basic.load(None)
@@ -934,7 +1130,7 @@ class EditorApp(tk.Tk):
             self.dirty = False
             self.status_var.set('已保存到 %s' % path)
         except Exception as e:
-            messagebox.showerror('保存失败', str(e))
+            messagebox.showerror('保存失败', file_error_message('无法写入存档', path, e))
 
     def apply_all(self):
         """把当前所有表单内容写回数据（保存/切换前调用）"""
