@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """更新网页版的构建标记（DDHHMM）与静态资源缓存参数。
 
-    python3 tools/stamp.py            # 用当前时间（发布/部署时用这个）
-    python3 tools/stamp.py --from-files  # 用 app.js / amf.js 的修改时间
+    python3 tools/stamp.py                       # 用当前时间（本地默认时区）
+    python3 tools/stamp.py --from-files          # 用 app.js / amf.js 的修改时间
+    python3 tools/stamp.py --now --tz Asia/Shanghai  # 指定时区（CI 里用这个）
 
 它做两件事：
 1. 把 web/index.html 里的 <span id="buildStamp">062307</span> 更新为新的 DDHHMM，
@@ -16,6 +17,11 @@ import datetime as dt
 import pathlib
 import re
 import sys
+
+try:
+    from zoneinfo import ZoneInfo
+except ImportError:  # Python < 3.9
+    ZoneInfo = None
 
 WEB = pathlib.Path(__file__).resolve().parent.parent / "web"
 INDEX = WEB / "index.html"
@@ -38,11 +44,34 @@ def stamp_of(moment: dt.datetime) -> str:
     return moment.strftime("%d%H%M")
 
 
-def newest_mtime() -> dt.datetime:
+def resolve_tz(name):
+    """没指定时区就用本机时区；指定了就走 IANA 名称（CI 里固定成 Asia/Shanghai）。"""
+    if not name:
+        return dt.datetime.now().astimezone().tzinfo
+    if ZoneInfo is None:
+        raise SystemExit("当前 Python 没有 zoneinfo，无法使用 --tz，请升级到 3.9+")
+    try:
+        return ZoneInfo(name)
+    except Exception:
+        raise SystemExit("不认识的时区：{}".format(name))
+
+
+def human_time(moment: dt.datetime) -> str:
+    """2026-12-06 23:28 (UTC+08:00)"""
+    offset = moment.utcoffset() or dt.timedelta(0)
+    total = int(offset.total_seconds())
+    sign = "+" if total >= 0 else "-"
+    total = abs(total)
+    return "{} (UTC{}{:02d}:{:02d})".format(
+        moment.strftime("%Y-%m-%d %H:%M"), sign, total // 3600, total % 3600 // 60
+    )
+
+
+def newest_mtime(tz) -> dt.datetime:
     times = [p.stat().st_mtime for p in ASSETS if p.exists()]
     if not times:
         raise SystemExit("找不到 web/amf.js 与 web/app.js，无法按修改时间打标记")
-    return dt.datetime.fromtimestamp(max(times))
+    return dt.datetime.fromtimestamp(max(times), tz)
 
 
 def main() -> int:
@@ -57,9 +86,15 @@ def main() -> int:
         action="store_true",
         help="使用当前时间（默认行为，写出来只是为了让 CI 里显式一点）",
     )
+    parser.add_argument(
+        "--tz",
+        metavar="AREA/CITY",
+        help="时区，例如 Asia/Shanghai；不填则用本机时区",
+    )
     args = parser.parse_args()
 
-    moment = newest_mtime() if args.from_files else dt.datetime.now()
+    tz = resolve_tz(args.tz)
+    moment = newest_mtime(tz) if args.from_files else dt.datetime.now(tz)
     stamp = stamp_of(moment)
 
     html = INDEX.read_text(encoding="utf-8")
@@ -68,7 +103,7 @@ def main() -> int:
     def repl_stamp(m: re.Match) -> str:
         nonlocal old_stamp
         old_stamp = m.group("text")
-        title = "构建版本 {} · {}".format(stamp, moment.strftime("%Y-%m-%d %H:%M"))
+        title = "构建版本 {} · {}".format(stamp, human_time(moment))
         return "{}{}{}{}{}".format(
             m.group("head"), title, m.group("mid"), stamp, m.group("tail")
         )
@@ -84,7 +119,7 @@ def main() -> int:
         return 0
 
     INDEX.write_text(html, encoding="utf-8")
-    print("构建标记 {} -> {}（{}）".format(old_stamp or "?", stamp, moment.strftime("%Y-%m-%d %H:%M")))
+    print("构建标记 {} -> {}（{}）".format(old_stamp or "?", stamp, human_time(moment)))
     return 0
 
 

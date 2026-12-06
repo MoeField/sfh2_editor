@@ -83,11 +83,13 @@ python3 -m http.server --directory web 8000
 同时给 `amf.js` / `app.js` 换上新的 `?v=` 参数，避免浏览器把旧 JS 和新页面混在一起：
 
 ```bash
-python3 tools/stamp.py --now        # 当前时间
-python3 tools/stamp.py --from-files # 或按 amf.js / app.js 的修改时间
+python3 tools/stamp.py --now                       # 当前时间（本机时区）
+python3 tools/stamp.py --from-files                # 或按 amf.js / app.js 的修改时间
+python3 tools/stamp.py --now --tz Asia/Shanghai    # 指定时区
 ```
 
-GitHub Pages 工作流会在部署前自动执行一次，所以线上页面的标记就是部署时间。
+GitHub Pages 工作流会在部署前自动执行一次（固定用 `Asia/Shanghai`，因为 CI 机器是 UTC），
+所以线上页面的标记就是部署时间。悬停标记可以看到带时区的完整时间。
 
 桌面版重新打包：
 
