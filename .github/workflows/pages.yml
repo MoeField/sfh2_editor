@@ -24,6 +24,9 @@ jobs:
       - name: Setup Pages
         uses: actions/configure-pages@v6
 
+      - name: Stamp build version
+        run: python3 tools/stamp.py --now
+
       - name: Upload web editor
         uses: actions/upload-pages-artifact@v5
         with:

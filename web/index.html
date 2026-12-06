@@ -71,8 +71,34 @@
     background: var(--panel);
     border-bottom: 1px solid var(--border);
   }
-  .brand h1 { font-size: 18px; margin: 0; line-height: 1.25; }
+  .brand h1 {
+    font-size: 18px;
+    margin: 0;
+    line-height: 1.25;
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
   .brand span { color: var(--muted); font-size: 12.5px; }
+  /* 构建标记：DDHHMM，用于判断浏览器是否还在用旧缓存 */
+  .brand .build-stamp {
+    font: 11px/1 "SFMono-Regular", Consolas, monospace;
+    color: var(--muted);
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 2px 5px;
+    letter-spacing: .08em;
+    user-select: all;
+    cursor: default;
+  }
+  .brand .repo-link {
+    color: var(--muted);
+    text-decoration: none;
+    border-bottom: 1px dotted var(--muted);
+  }
+  .brand .repo-link:hover { color: var(--accent); border-bottom-color: var(--accent); }
   .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; }
 
   /* ---------------------------------------------------------------- 主体 */
@@ -356,8 +382,12 @@
 <body>
   <header class="topbar">
     <div class="brand">
-      <h1>战火英雄2 存档编辑器</h1>
-      <span>网页版 · 存档只在本地浏览器处理，不会上传</span>
+      <h1>
+        战火英雄2 存档编辑器
+        <span class="build-stamp" id="buildStamp" title="构建版本 062325 · 2026-12-06 23:25">062325</span>
+      </h1>
+      <span>网页版 · 存档只在本地浏览器处理，不会上传 ·
+        <a class="repo-link" href="https://github.com/MoeField/sfh2_editor" target="_blank" rel="noopener">项目地址 / 源码</a></span>
     </div>
     <div class="actions">
       <button id="openBtn" class="primary">打开存档</button>
@@ -432,7 +462,7 @@
     </div>
   </div>
 
-  <script src="amf.js"></script>
-  <script src="app.js"></script>
+  <script src="amf.js?v=062325"></script>
+  <script src="app.js?v=062325"></script>
 </body>
 </html>
